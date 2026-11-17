@@ -18,6 +18,18 @@ Pick these guides when scaling a working single-node run across multiple machine
 
       Combine different GPU types or CPU simulator nodes in one cluster.
 
+   .. grid-item-card:: Remote Rendering
+      :link: ../remote_render
+      :link-type: doc
+
+      Render a MuJoCo simulator on a GPU machine while physics stays local.
+
+   .. grid-item-card:: Remote Simulators
+      :link: ../remote_env
+      :link-type: doc
+
+      Run a whole simulator on a GPU machine, such as ManiSkill for Ascend NPU hosts.
+
    .. grid-item-card:: Cloud-Edge Training
       :link: ../cloud_edge
       :link-type: doc
@@ -47,6 +59,8 @@ Pick these guides when scaling a working single-node run across multiple machine
 
    Multi-Node Training <../multi_node>
    Heterogeneous Clusters <../hetero>
+   Remote Rendering <../remote_render>
+   Remote Simulators <../remote_env>
    Cloud-Edge Training <../cloud_edge>
    Auto Placement <../auto_placement>
    5D Parallelism <../5D>

@@ -18,6 +18,18 @@
 
       在同一个集群中混部不同型号 GPU 或独立 CPU 仿真节点。
 
+   .. grid-item-card:: 远程渲染
+      :link: ../remote_render
+      :link-type: doc
+
+      物理仿真留在本地，把 MuJoCo 仿真器的渲染放到 GPU 机器上。
+
+   .. grid-item-card:: 远程仿真
+      :link: ../remote_env
+      :link-type: doc
+
+      把整个仿真器放到 GPU 机器上运行，例如在昇腾 NPU 主机上训练 ManiSkill。
+
    .. grid-item-card:: 云边协同训练
       :link: ../cloud_edge
       :link-type: doc
@@ -47,6 +59,8 @@
 
    多节点训练 <../multi_node>
    异构集群部署 <../hetero>
+   远程渲染 <../remote_render>
+   远程仿真 <../remote_env>
    云边协同训练 <../cloud_edge>
    自动 Placement <../auto_placement>
    5D 并行策略 <../5D>

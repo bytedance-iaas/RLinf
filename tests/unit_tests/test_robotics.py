@@ -1701,12 +1701,15 @@ def test_realworld_environments_do_not_own_controller_workers():
 
 def test_env_packages_live_under_sim_or_real():
     envs = _ROOT / "rlinf" / "envs"
+    # venv, wrappers and remote hold env infrastructure rather than an env
+    # family: remote proxies whichever env get_env_cls builds, sim or real.
     # Ignore stale bytecode left by a moved package.
     stray = sorted(
         path.name
         for path in envs.iterdir()
         if path.is_dir()
-        and path.name not in {"sim", "real", "venv", "wrappers", "__pycache__"}
+        and path.name
+        not in {"sim", "real", "venv", "wrappers", "remote", "__pycache__"}
         and any(path.rglob("*.py"))
     )
 
