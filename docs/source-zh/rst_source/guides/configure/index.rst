@@ -12,6 +12,12 @@
 
       将训练曲线与评测视频接入 TensorBoard、Weights & Biases 或 SwanLab。
 
+   .. grid-item-card:: Run 状态契约
+      :link: ../run_state
+      :link-type: doc
+
+      从磁盘读取任务的状态、存活情况、阶段与进度。
+
    .. grid-item-card:: 断点续训
       :link: ../resume
       :link-type: doc
@@ -40,6 +46,7 @@
    :hidden:
 
    日志与可视化 <../logger>
+   Run 状态契约 <../run_state>
    断点续训 <../resume>
    Checkpoint 转换 <../convertor>
    LoRA 微调 <../lora>

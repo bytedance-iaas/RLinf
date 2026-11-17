@@ -12,6 +12,12 @@ Start here once your first run works: monitor training curves, resume interrupte
 
       Stream metrics and videos to TensorBoard, Weights & Biases, or SwanLab.
 
+   .. grid-item-card:: Run State Contract
+      :link: ../run_state
+      :link-type: doc
+
+      Read a run's status, liveness, phase, and progress from disk.
+
    .. grid-item-card:: Resume Training
       :link: ../resume
       :link-type: doc
@@ -40,6 +46,7 @@ Start here once your first run works: monitor training curves, resume interrupte
    :hidden:
 
    Logging & Visualization <../logger>
+   Run State Contract <../run_state>
    Resume Training <../resume>
    Checkpoint Conversion <../convertor>
    LoRA Fine-Tuning <../lora>
