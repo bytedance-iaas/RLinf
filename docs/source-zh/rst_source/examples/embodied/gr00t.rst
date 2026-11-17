@@ -344,6 +344,16 @@ NVIDIA CUDA 支持 GR00T N1.5、N1.6 和 N1.7（在下方选择对应版本标�
 
       .. include:: _ascend_torch.rst
 
+      昇腾 950 需要 CANN 9.1 与配套 NPU 驱动，安装时指明芯片型号，安装器会选用
+      torch 2.10.0 与 ``torch-npu`` 2.10.0.post4：
+
+      .. code-block:: bash
+
+         ASCEND_CHIP=Ascend950PR bash requirements/install.sh --platform ascend embodied --model gr00t_n1d7 --env libero && source .venv/bin/activate
+
+      模型路径、软件渲染、双 NPU 放置与 RL checkpoint 加载见
+      :ref:`GR00T N1.7 评测 <libero-gr00t-n1d7-eval>`。
+
       **2. 下载模型**
 
       .. code-block:: bash

@@ -17,7 +17,7 @@ LIBERO is a robotic manipulation simulation benchmark built on robosuite (MuJoCo
    .. grid-item-card:: Models
       :text-align: center
 
-      OpenPI · OpenVLA-OFT · FastWAM · MolmoAct2 · StarVLA · Evo-1 · π₀-FAST · DreamZero · Cosmos3 · OpenWAM
+      OpenPI · OpenVLA-OFT · FastWAM · MolmoAct2 · StarVLA · Evo-1 · π₀-FAST · DreamZero · Cosmos3 · OpenWAM · GR00T N1.7
 
    .. grid-item-card:: Config Dir
       :text-align: center
@@ -360,6 +360,9 @@ With ``--env libero``, ``install.sh`` clones LIBERO into ``.venv/libero`` (or re
       * - ``libero_spatial_molmoact2_eval.yaml``
         - Spatial
         - MolmoAct2
+      * - ``libero_spatial_gr00t_n1d7_eval.yaml``
+        - Spatial
+        - GR00T N1.7
       * - ``libero_object_openpi_pi05_eval.yaml``
         - Object
         - π₀.₅
@@ -417,6 +420,74 @@ With ``--env libero``, ``install.sh`` clones LIBERO into ``.venv/libero`` (or re
       * - ``libero_10_openwam_eval.yaml``
         - Long (``libero_10``)
         - OpenWAM
+
+.. _libero-gr00t-n1d7-eval:
+
+GR00T N1.7 Evaluation
+---------------------
+
+Evaluate the official LIBERO-Spatial checkpoint with
+``libero_spatial_gr00t_n1d7_eval``. It runs the 500 fixed task/initial-state
+pairs for up to 256 steps each, executing 16 actions per predicted chunk.
+The task checkpoint supplies the policy and observation processor; the
+Cosmos-Reason2-2B directory supplies its backbone.
+
+.. tab-set::
+
+   .. tab-item:: GR00T N1.7
+
+      **1. Install**
+
+      .. code-block:: bash
+
+         git clone https://github.com/RLinf/RLinf.git && cd RLinf
+         pip install rlinf-cli
+         rlinf install embodied --model gr00t_n1d7 --env libero && source .venv/bin/activate
+
+      On Ascend 950, use the CANN 9.1 setup in
+      :ref:`the GR00T hardware instructions <gr00t-hardware>`.
+
+      **2. Download**
+
+      Both model directories must be in place before evaluation starts:
+
+      .. code-block:: bash
+
+         hf download nvidia/Cosmos-Reason2-2B --local-dir checkpoints/Cosmos-Reason2-2B
+         hf download nvidia/GR00T-N1.7-LIBERO --include "libero_spatial/*" --local-dir checkpoints/GR00T-N1.7-LIBERO
+
+      **3. Evaluate**
+
+      Point it at the task subdirectory and the backbone directory:
+
+      .. code-block:: bash
+
+         bash evaluations/run_eval.sh libero libero_spatial_gr00t_n1d7_eval \
+           rollout.model.model_path="$PWD/checkpoints/GR00T-N1.7-LIBERO/libero_spatial" \
+           rollout.model.backbone_model_path="$PWD/checkpoints/Cosmos-Reason2-2B"
+
+For RL weights saved with a value head, keep these two model paths and add
+``runner.ckpt_path=/path/to/full_weights.pt`` and
+``rollout.model.add_value_head=True`` to the same command. The task checkpoint
+still supplies the processor and normalization statistics.
+
+On Ascend 950, select two NPUs in
+``evaluations/libero/libero_spatial_gr00t_n1d7_eval.yaml``:
+
+.. code-block:: yaml
+
+   cluster:
+     component_placement:
+       env,rollout: 0-1
+
+This avoids the single-rank HCCL initialization failure on the validated
+CANN 9.1.0 stack. Enable OSMesa in the active environment:
+
+.. include:: ../../examples/embodied/_libero_osmesa.rst
+
+For CPU rendering, add ``+env.eval.skip_intermediate_renders=True`` and
+``env.eval.video_cfg.save_video=False`` to the launch command. Evaluation still
+uses the same fixed initial states and episode limits.
 
 .. _apxinf-backend:
 
