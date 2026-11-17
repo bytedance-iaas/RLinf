@@ -25,6 +25,9 @@ List the backends you want under ``runner.logger.logger_backends`` in your YAML 
        project_name: rlinf
        experiment_name: ${runner.experiment_name}
        logger_backends: ["tensorboard", "wandb", "swanlab"]  # choose any subset
+       flush_interval_s: 10  # seconds between flushes of buffered metrics
+
+``flush_interval_s`` bounds how stale a live run's curves can be. Backends buffer their writes, so without a periodic flush the last few steps of a running job are not readable yet, which matters when you are watching a run to decide whether to stop it. Raise it if flushing shows up in your step time.
 
 RLinf also accepts optional backend settings under ``runner.logger``: ``wandb_entity`` (W&B team or username), ``wandb_proxy`` (HTTPS proxy URL for W&B), and ``swanlab_mode`` (``"cloud"``, ``"local"``, ``"offline"``, or ``"disabled"``; defaults to ``"cloud"``).
 
@@ -59,6 +62,10 @@ Start TensorBoard against the run directory to inspect scalar curves locally:
    tensorboard --logdir ./logs/grpo-1.5b/tensorboard --port 6006
 
 Open ``http://localhost:6006`` in your browser.
+
+.. note::
+
+   RLinf logs scalars only. Histograms, images, and the computation graph are never written, so those TensorBoard tabs stay empty.
 
 Remote Viewing
 ~~~~~~~~~~~~~~

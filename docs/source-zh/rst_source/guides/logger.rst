@@ -25,6 +25,9 @@
        project_name: rlinf
        experiment_name: ${runner.experiment_name}
        logger_backends: ["tensorboard", "wandb", "swanlab"]  # 选择任意子集
+       flush_interval_s: 10  # 刷新缓冲指标的间隔，单位为秒
+
+``flush_interval_s`` 决定了运行中的任务的曲线最多能有多陈旧。各后端都会缓冲写入，因此没有周期性刷新时，运行中的任务最后几步还读不到，而你正盯着它判断要不要停下时，这一点很重要。如果刷新在单步耗时里变得可见，可以把这个值调大。
 
 ``runner.logger`` 还支持三个可选配置项：``wandb_entity``\ （W&B 团队名或用户名）、``wandb_proxy``\ （W&B 使用的 HTTPS 代理地址）以及 ``swanlab_mode``\ （支持 ``"cloud"``、``"local"``、``"offline"`` 或 ``"disabled"``，默认为 ``"cloud"``）。
 
@@ -59,6 +62,10 @@ TensorBoard
    tensorboard --logdir ./logs/grpo-1.5b/tensorboard --port 6006
 
 在浏览器打开 ``http://localhost:6006`` 即可查看曲线。
+
+.. note::
+
+   RLinf 只记录标量，不写入直方图、图像与计算图，因此 TensorBoard 中对应的标签页是空的。
 
 远程查看
 ~~~~~~~~
