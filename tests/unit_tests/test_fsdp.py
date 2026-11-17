@@ -3538,6 +3538,10 @@ def test_embodied_and_fsdp_actors_unify_clip_ratio_c_without_model_allowlist(
             async_actor.is_optimizer_offloaded = False
             async_actor.amp_context = nullcontext()
             async_actor.before_micro_batch = lambda *_args, **_kwargs: nullcontext()
+            async_actor.device = torch.device("cpu")
+            async_actor.torch_platform = SimpleNamespace(
+                current_device=lambda: "cpu", empty_cache=lambda: None
+            )
             async_actor.grad_scaler = torch.amp.GradScaler("cpu", enabled=False)
             async_actor.optimizer = SimpleNamespace(zero_grad=lambda: None)
             async_actor.lr_scheduler = SimpleNamespace(step=lambda: None)
