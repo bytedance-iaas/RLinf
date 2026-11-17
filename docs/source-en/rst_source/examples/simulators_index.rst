@@ -178,6 +178,12 @@ For model-centric workflows (π₀ / π₀.₅, GR00T, …), see :doc:`vla_wam_i
 
       Train π₀.₅ with PPO on RoboVerse manipulation environments.
 
+   .. grid-item-card:: SO101 (Real2Sim)
+      :link: embodied/so101_maniskill
+      :link-type: doc
+
+      Fine-tune π₀.₅ with PPO on a measured real SO101 workcell rebuilt in ManiSkill.
+
 .. toctree::
    :hidden:
    :maxdepth: 2
@@ -204,3 +210,4 @@ For model-centric workflows (π₀ / π₀.₅, GR00T, …), see :doc:`vla_wam_i
    RoboLab <embodied/robolab>
    RoboTwin <embodied/robotwin>
    RoboVerse <embodied/roboverse>
+   SO101 (Real2Sim) <embodied/so101_maniskill>

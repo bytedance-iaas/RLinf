@@ -178,6 +178,12 @@
 
       在 RoboVerse 操作环境中用 PPO 训练 π₀.₅。
 
+   .. grid-item-card:: SO101（Real2Sim）
+      :link: embodied/so101_maniskill
+      :link-type: doc
+
+      在 ManiSkill 重建的真实 SO101 工作单元上用 PPO 微调 π₀.₅。
+
 .. toctree::
    :hidden:
    :maxdepth: 2
@@ -204,3 +210,4 @@
    RoboLab <embodied/robolab>
    RoboTwin <embodied/robotwin>
    RoboVerse <embodied/roboverse>
+   SO101（Real2Sim） <embodied/so101_maniskill>
