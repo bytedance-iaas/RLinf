@@ -58,6 +58,7 @@ from rlinf.scheduler import (
 from rlinf.utils.obs_compression import decompress_obs, infer_obs_batch_size
 from rlinf.utils.pinned_offload import pinned_offload_context
 from rlinf.utils.placement import HybridComponentPlacement
+from rlinf.utils.utils import configure_determinism
 
 
 class MultiStepRolloutWorker(Worker):
@@ -211,6 +212,9 @@ class MultiStepRolloutWorker(Worker):
         return self.collect_transitions and not (self.enable_prefix or self.enable_rlt)
 
     def init_worker(self):
+        configure_determinism(self.cfg, self._rank)
+        # Train uses actor.model as the architecture source; overlay rollout.model
+        # (path, precision, and nested inference knobs). Eval-only is a no-op merge.
         if self.enable_prefix:
             rollout_model_config = OmegaConf.merge(
                 OmegaConf.to_container(self.model_cfg, resolve=True),
