@@ -1271,6 +1271,7 @@ def test_openwam_sft_resume_forwards_the_epoch_via_shared_vla_worker(
     pytest.importorskip("torchdata")
     from rlinf.data.datasets.common.epoch import forward_set_epoch
     from rlinf.utils.utils import get_rng_state
+    from rlinf.workers.sft import fsdp_vla_sft_worker as sft_worker_mod
     from rlinf.workers.sft.fsdp_vla_sft_worker import FSDPVlaSftWorker
 
     class _FakeMixture(torch.utils.data.Dataset):
@@ -1300,6 +1301,7 @@ def test_openwam_sft_resume_forwards_the_epoch_via_shared_vla_worker(
     )
     monkeypatch.setitem(sys.modules, "openwam.dataloader.registry", registry)
     monkeypatch.setattr(torch.distributed, "barrier", lambda: None)
+    monkeypatch.setattr(sft_worker_mod, "barrier", lambda *a, **k: None)
 
     ckpt_src = tmp_path / "src_ckpt"
     ckpt_src.mkdir()
