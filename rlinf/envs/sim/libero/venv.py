@@ -266,10 +266,6 @@ class ReconfigureSubprocEnvWorker(SubprocEnvWorker):
         self.child_remote.close()
         EnvWorker.__init__(self, env_fn)
 
-    def reconfigure_env_fn(self, env_fn_param):
-        self.parent_remote.send(["reconfigure", env_fn_param])
-        return self.parent_remote.recv()
-
 
 class ReconfigureSubprocEnv(SubprocVectorEnv):
     """Run reconfigurable simulators in subprocesses.
@@ -297,8 +293,11 @@ class ReconfigureSubprocEnv(SubprocVectorEnv):
         if self.is_async:
             self._assert_id(id)
 
+        # Each rebuild takes about a second; the workers run them concurrently.
         for j, i in enumerate(id):
-            self.workers[i].reconfigure_env_fn(env_fns[j])
+            self.workers[i].parent_remote.send(["reconfigure", env_fns[j]])
+        for i in id:
+            self.workers[i].parent_remote.recv()
 
     def reset_memory_progress(self, id=None):
         """Start goal tracking after reset settling has completed."""
