@@ -85,6 +85,10 @@ def get_model(cfg: DictConfig, torch_dtype=torch.bfloat16):
             raise FileNotFoundError(f"Model path does not exist: {model_path}")
 
         config = Gr00tN1d7Config.from_pretrained(str(model_path))
+        # Keep the backbone on SDPA: prompts are padded to rl_head_config.padding_value
+        # and the action head's VL self-attention reads the padded positions unmasked,
+        # where flash_attention_2's hidden states differ enough to break the policy.
+        config.use_flash_attention = False
         _action_dim = cfg.get("action_dim")
         if _action_dim is not None:
             config.action_dim = _action_dim

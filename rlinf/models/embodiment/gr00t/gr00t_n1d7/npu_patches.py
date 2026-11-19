@@ -15,14 +15,9 @@
 """Ascend NPU patches for building GR00T N1.7.
 
 N1.7's backbone is Qwen3-VL, which Transformers implements itself, so unlike
-N1.6 there is no vendored attention to repair. What it does do is decide between
-flash attention and SDPA by importing ``flash_attn`` and falling back when the
-import fails. That package cannot be installed on Ascend, so the backbone always
-takes the SDPA path even though Transformers has Ascend flash-attention kernels
-and accepts ``flash_attention_2`` on NPU. Registering a stub import lets the
-backbone's probe succeed so the faster path is chosen; Transformers itself keeps
-resolving availability from the installed distribution, which the stub is not, so
-it still routes to its Ascend kernels rather than looking for the real package.
+N1.6 there is no vendored attention to repair. The backbone runs with SDPA on
+every platform (see :func:`get_model`), so only the fused kernels, the DiT's
+SDPA mask, and the optional torchcodec import need Ascend handling.
 """
 
 from __future__ import annotations
@@ -44,8 +39,7 @@ def apply_npu_patches(patcher) -> dict | None:
 
     * fused NPU kernels for Qwen3-VL text RMSNorm / rotary embedding (kept for
       the model's lifetime, not restored);
-    * a ``flash_attn`` stub so the backbone selects ``flash_attention_2``, which
-      Transformers serves from its Ascend kernels;
+    * a DiT SDPA context that gives the Ascend kernel a mask shape it accepts;
     * a meta-path finder that turns a CUDA-only torchcodec ``OSError`` into
       ``ImportError``, matching GR00T's optional-import handlers.
     """
@@ -66,18 +60,13 @@ def apply_npu_patches(patcher) -> dict | None:
         "gr00t.model.modules.dit._sdpa_context",
         f"{_COMMON}.npu_sdpa_context",
     )
-    patcher.skip_import("flash_attn")
 
-    return {"flash_attn_stub": True}
+    return {}
 
 
 def restore_npu_patches(patcher, state: dict | None) -> None:
     """Undo the process-global patches from :func:`apply_npu_patches`.
 
-    ``state`` is that call's return value; ``None`` (off NPU) is a no-op. The
-    fused RMSNorm / rotary patches are intentionally left in place.
+    ``state`` is that call's return value. N1.7 installs nothing that has to be
+    undone: the fused RMSNorm / rotary patches stay for the model's lifetime.
     """
-    if state is None:
-        return
-
-    patcher.clear_stub_import("flash_attn")
