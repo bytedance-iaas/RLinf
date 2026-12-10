@@ -35,7 +35,7 @@ paths:
 
 2. **One `install_<model>_model()` per model**, which `case`s on `$ENV_NAME` and calls the matching `install_<env>_env()`. An env with no model installs through a branch in `install_env_only`.
 3. **System packages go in `requirements/embodied/sys_deps.sh`**, added to every `install_deps_<manager>` function so apt, dnf, yum, and pacman hosts all get them. `install.sh` never calls a package manager.
-4. **Every git dependency is pinned** to a commit, tag, or branch (`@<rev>` or `-b <branch>`), or forked into `github.com/RLinf/<repo>`.
+4. **Every git dependency is pinned** to a commit, tag, or branch (`@<rev>` or `-b <branch>`), or forked into `github.com/RLinf/<repo>`. A `clone_or_reuse_repo` whose commit is pinned by a later `git checkout <hash>` takes `--full-clone`: the default shallow clone holds only the branch tip, so the checkout fails with `reference is not a tree`.
 5. **RLinf's own `pyproject.toml` changes only through `apply_torch_override`.** When an override conflicts with a dependency, `cd` into that dependency's checkout and install from there; editing the cloned repo's `pyproject.toml` after the `cd` is fine.
 6. **Core dependencies stay as they are.** Never pin `ray` per env, and avoid loose `torch` pins. Before adding `uv pip install x==y`, check whether the common deps or `pyproject.toml` already provide it.
 7. **A new model or env gets a Docker stage** when comparable targets on `main` have one. Real-world hardware envs (`yam`, `so101`, `piper`, `dosw1`, `gim_arm`, `xsquare_turtle2`) have none.
@@ -70,6 +70,7 @@ The line rules report only the lines the change adds (to `install.sh`, `tests/e2
 | `install/syntax` | critical | a shell script under `requirements/`, `tests/e2e_tests/`, or `.github/scripts/` that fails `bash -n` |
 | `install/sys-deps` | major | a package-manager call in `install.sh` (convention 3) |
 | `install/git-pin` | major | a git dependency neither pinned nor forked into RLinf (convention 4) |
+| `install/shallow-pin` | major | a `clone_or_reuse_repo` without `--full-clone` whose commit a later `git checkout <hash>` pins (convention 4) |
 | `install/core-dep` | major or minor | a `ray` pin (major) or an explicit `torch` pin (minor) (convention 6) |
 | `install/pyproject` | minor | a write to a `pyproject.toml` outside `apply_torch_override` (convention 5) |
 | `install/clone` | minor | a raw `git clone` (convention 1) |

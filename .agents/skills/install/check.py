@@ -50,6 +50,11 @@ FILE_WRITE = re.compile(r"sed -i|>> |>>\"|cp |tee ")
 GITHUB_ORG = re.compile(r"github\.com/([A-Za-z0-9_-]+)")
 PINNED = re.compile(r"@[0-9a-fA-F]{7,}|@v?[0-9]|@[A-Za-z][A-Za-z0-9._/-]+|-b\s")
 RAW_CLONE = re.compile(r"(?:^|[^_])git clone")
+CLONE_ASSIGN = re.compile(r"(\w+)=\$\(clone_or_reuse_repo\s(.*?)\)\s*$")
+CLONE_FETCH = re.compile(r'git -C "\$\{?(\w+)\}?" fetch\b')
+PINNED_CHECKOUT = re.compile(
+    r'git -C "\$\{?(\w+)\}?" checkout\s+(?:--detach\s+)?(?:"\$\{\w+:-)?([0-9a-f]{40})'
+)
 
 
 def supported(text: str, name: str) -> set[str]:
@@ -64,6 +69,7 @@ def check_install_lines(lines: list[str]) -> list[route.Finding]:
         return route.Finding(severity, INSTALL, number, rule, message)
 
     sanctioned = range(0)
+    pinned = {n for span in pinned_clones(lines) for n in span}
     starts = {
         line.split("(")[0]: n
         for n, line in enumerate(lines, 1)
@@ -126,6 +132,7 @@ def check_install_lines(lines: list[str]) -> list[route.Finding]:
             orgs
             and orgs[-1] != "RLinf"
             and not PINNED.search(line)
+            and number not in pinned
             and not re.search(
                 r"git config|clone_or_reuse_repo\(\)|releases/download", line
             )
@@ -151,6 +158,59 @@ def check_install_lines(lines: list[str]) -> list[route.Finding]:
                 )
             )
     return findings
+
+
+def logical_lines(lines: list[str]) -> list[tuple[range, str]]:
+    """The lines with backslash continuations joined, each over the lines it spans."""
+    joined: list[tuple[range, str]] = []
+    held, start = "", 1
+    for number, line in enumerate(lines, 1):
+        if not held:
+            start = number
+        if line.rstrip().endswith("\\"):
+            held += line.rstrip()[:-1]
+            continue
+        joined.append((range(start, number + 1), held + line))
+        held = ""
+    if held:
+        joined.append((range(start, len(lines) + 1), held))
+    return joined
+
+
+def pinned_clones(lines: list[str]) -> dict[range, tuple[int, str, bool]]:
+    """Clone calls a later checkout pins: the call -> (checkout line, commit, reachable)."""
+    cloned: dict[str, tuple[range, bool]] = {}
+    pinned: dict[range, tuple[int, str, bool]] = {}
+    for span, line in logical_lines(lines):
+        assign = CLONE_ASSIGN.search(line)
+        if assign:
+            cloned[assign[1]] = (span, "--full-clone" in assign[2])
+        fetch = CLONE_FETCH.search(line)
+        if fetch and fetch[1] in cloned:
+            # An explicit fetch of the ref brings it into a shallow clone.
+            cloned[fetch[1]] = (cloned[fetch[1]][0], True)
+        checkout = PINNED_CHECKOUT.search(line)
+        if checkout and checkout[1] in cloned:
+            clone_span, reachable = cloned[checkout[1]]
+            pinned[clone_span] = (span.start, checkout[2], reachable)
+    return pinned
+
+
+def check_pinned_checkouts(lines: list[str]) -> list[route.Finding]:
+    """A clone that a pinned-commit checkout follows must be able to reach it."""
+    return [
+        route.Finding(
+            "major",
+            INSTALL,
+            span.start,
+            "install/shallow-pin",
+            f"clone_or_reuse_repo without --full-clone, but line {checkout_line} checks "
+            f"out {commit[:12]}; a shallow clone holds only the branch tip, so git fails "
+            "with `reference is not a tree`",
+        )
+        for span, (checkout_line, commit, reachable) in pinned_clones(lines).items()
+        if not reachable
+    ]
 
 
 def check_syntax(path: str) -> list[route.Finding]:
@@ -302,6 +362,7 @@ def main() -> int:
         if change.path == INSTALL:
             current = (route.REPO_ROOT / INSTALL).read_text(encoding="utf-8")
             findings += selection.relevant(check_install_lines(current.splitlines()))
+            findings += selection.relevant(check_pinned_checkouts(current.splitlines()))
             findings += check_docker_stages(selection, current)
         if change.path == DOCKERFILE:
             findings += check_docker_layers(selection.lines(change))

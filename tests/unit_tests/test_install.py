@@ -287,6 +287,37 @@ def test_git_clone_cache_fetches_again_after_the_branch_moves(git_remote, tmp_pa
     assert head(entry) == git("rev-parse", "HEAD")
 
 
+def checkout(repo, commit):
+    """The exit code of the checkout an installer runs to pin a clone."""
+    return subprocess.run(
+        ["git", "-C", str(repo), "checkout", commit],
+        capture_output=True,
+        text=True,
+    ).returncode
+
+
+def test_full_clone_reaches_a_commit_behind_the_branch_tip(git_remote, tmp_path):
+    remote, git = git_remote
+    url = f"file://{remote}"
+    cache = tmp_path / "cache" / "git"
+    pinned = git("rev-parse", "HEAD")
+    git("commit", "--allow-empty", "-qm", "two")
+
+    clone(tmp_path, url, tmp_path / "shallow")
+    assert checkout(tmp_path / "shallow", pinned) != 0
+    shallow_entries = set(cache.iterdir())
+
+    clone(tmp_path, url, tmp_path / "full", "--full-clone")
+    assert checkout(tmp_path / "full", pinned) == 0
+
+    # A cache hit must hand back a clone the same checkout still works on.
+    (entry,) = set(cache.iterdir()) - shallow_entries
+    (entry / "from-cache").write_text("")
+    clone(tmp_path, url, tmp_path / "cached", "--full-clone")
+    assert (tmp_path / "cached" / "from-cache").exists()
+    assert checkout(tmp_path / "cached", pinned) == 0
+
+
 def test_git_clone_cache_keeps_clones_without_lfs_files_apart(git_remote, tmp_path):
     remote, _ = git_remote
     url = f"file://{remote}"

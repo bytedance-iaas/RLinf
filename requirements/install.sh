@@ -3179,7 +3179,9 @@ install_psi0_model() {
     esac
 
     local psi0_dir
-    psi0_dir=$(clone_or_reuse_repo PSI0_PATH "$VENV_DIR/Psi0" https://github.com/physical-superintelligence-lab/Psi0.git)
+    # --full-clone: this model checks out an arbitrary commit below, which a
+    # shallow clone would not contain.
+    psi0_dir=$(clone_or_reuse_repo PSI0_PATH "$VENV_DIR/Psi0" https://github.com/physical-superintelligence-lab/Psi0.git --full-clone)
     if [ -z "${PSI0_PATH:-}" ]; then
         git -C "$psi0_dir" checkout a32e57a3fabb8590c80677f9cd3d1fc3db60eb06 >&2
     fi
@@ -3747,7 +3749,9 @@ install_cosmos3_model() {
 
 install_openwam_deps() {
     local openwam_path
-    openwam_path=$(clone_or_reuse_repo OPENWAM_PATH "$VENV_DIR/openwam" "${GITHUB_PREFIX}https://github.com/OpenWAM-Official/OpenWAM.git")
+    # --full-clone: this env checks out an arbitrary commit below, which a
+    # shallow clone would not contain.
+    openwam_path=$(clone_or_reuse_repo OPENWAM_PATH "$VENV_DIR/openwam" "${GITHUB_PREFIX}https://github.com/OpenWAM-Official/OpenWAM.git" --full-clone)
     if [ -z "${OPENWAM_PATH:-}" ]; then
         git -C "$openwam_path" checkout "${OPENWAM_GIT_REF:-a8992b613fdb5b1c4649f53b3a914379c49e3892}" >&2
     fi
@@ -4328,7 +4332,9 @@ install_robolab_env() {
     fi
 
     local robolab_dir
-    robolab_dir=$(clone_or_reuse_repo ROBOLAB_PATH "$VENV_DIR/robolab" https://github.com/NVlabs/RoboLab.git)
+    # --full-clone: this env checks out an arbitrary commit below, which a
+    # shallow clone would not contain.
+    robolab_dir=$(clone_or_reuse_repo ROBOLAB_PATH "$VENV_DIR/robolab" https://github.com/NVlabs/RoboLab.git --full-clone)
     if [ -z "${ROBOLAB_PATH:-}" ]; then
         git -C "$robolab_dir" checkout b6cfcf6ccd2113c4cd1216d35b33024a7d5691da
     fi
@@ -4347,7 +4353,9 @@ install_robolab_env() {
 
 install_simple_env() {
     local simple_dir
-    simple_dir=$(clone_or_reuse_repo SIMPLE_PATH "$VENV_DIR/SIMPLE" https://github.com/physical-superintelligence-lab/SIMPLE.git)
+    # --full-clone: this env checks out an arbitrary commit below, which a
+    # shallow clone would not contain.
+    simple_dir=$(clone_or_reuse_repo SIMPLE_PATH "$VENV_DIR/SIMPLE" https://github.com/physical-superintelligence-lab/SIMPLE.git --full-clone)
     export OMNI_KIT_ACCEPT_EULA=YES
     if ! grep -q '^export OMNI_KIT_ACCEPT_EULA=' "$VENV_DIR/bin/activate" 2>/dev/null; then
         echo "export OMNI_KIT_ACCEPT_EULA=YES" >> "$VENV_DIR/bin/activate"
@@ -4583,8 +4591,10 @@ install_supermimic_amd_env() {
         exit 1
     fi
     local warp_path
+    # --full-clone: this env checks out an arbitrary commit below, which a
+    # shallow clone would not contain.
     warp_path=$(clone_or_reuse_repo SUPERMIMIC_WARP_PATH "$VENV_DIR/warp-rocm" \
-        "${GITHUB_PREFIX}https://github.com/ROCm/warp.git")
+        "${GITHUB_PREFIX}https://github.com/ROCm/warp.git" --full-clone)
     if [ -z "${SUPERMIMIC_WARP_PATH:-}" ]; then
         git -C "$warp_path" checkout 36ed75aa65f837a78b20d1a3a1ac08cfe1fc7b71
     fi
