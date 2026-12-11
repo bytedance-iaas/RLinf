@@ -10,8 +10,8 @@ nameOverride: ""
 
 image:
   # Point this at whichever registry holds your build. The published images are on Docker Hub as
-  # rlinf/rlinf (see docs/rst_source/start/installation.rst for the available tags); an internal
-  # mirror or private registry works the same way.
+  # rlinf/rlinf (see docs/source-en/rst_source/start/installation.rst for the available tags); an
+  # internal mirror or private registry works the same way.
   repository: rlinf/rlinf
   # REQUIRED, and deliberately empty: the chart does not track the image. Builds are tagged per
   # commit and there is no `latest`, so hardcoding one here would mean republishing the chart for

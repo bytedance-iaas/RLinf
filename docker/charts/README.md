@@ -15,7 +15,7 @@ else still applies.
 ## Install
 
 ```bash
-helm install rlinf ./docker/charts/rlinf -n rlinf --create-namespace \
+helm install rlinf ./docker/charts -n rlinf --create-namespace \
   --set image.tag=<tag> \
   --set persistence.storageClass=<block-storage-class>
 ```
@@ -184,7 +184,7 @@ already exists". Helm can take the objects over in place, which does **not** res
 long as the rendered spec matches what is running:
 
 ```bash
-helm install rlinf ./docker/charts/rlinf -n rlinf --take-ownership -f my-values.yaml
+helm install rlinf ./docker/charts -n rlinf --take-ownership -f my-values.yaml
 ```
 
 Two things make the difference between a silent adoption and a surprise:
@@ -199,7 +199,7 @@ Two things make the difference between a silent adoption and a surprise:
 Confirm there is no real change before committing to it — render and diff against the cluster:
 
 ```bash
-helm template rlinf ./docker/charts/rlinf -n rlinf -f my-values.yaml | kubectl diff -f -
+helm template rlinf ./docker/charts -n rlinf -f my-values.yaml | kubectl diff -f -
 ```
 
 Letting the Ingress names default instead would delete and recreate them, and a recreated route
