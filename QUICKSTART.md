@@ -1,8 +1,9 @@
 # RLinf 快速上手
 
-本文介绍如何在火山引擎容器服务上部署 RLinf，并跑通一次完整的具身强化学习训练。全文以
-π₀.₅ 为例，主线是单机 8 卡的 LIBERO async PPO 训练，第二部分第 9 节另给出 SO101 +
-ManiSkill 的跑法。
+本文介绍如何在火山引擎上部署 RLinf，并跑通一次完整的具身强化学习训练。第一、二部分在
+容器服务上部署并训练，主线是单机 8 卡 H20 的 π₀.₅ LIBERO async PPO，另给出 GR00T N1.7、
+ManiSkill 与 SO101 的跑法；第三部分在昇腾 950PR 上训练；第四部分把仿真卸载到 NVIDIA
+仿真卡上做异构训练。
 
 内容分为两部分：**部署**只做一次，**运行训练**每次实验重复。源码、模型、日志与
 checkpoint 都保存在 `/workspace` 持久卷中，Pod 重建后不会丢失。
@@ -242,7 +243,7 @@ RLinf 的默认值是 `<release 名>.apig.local`，本文 release 名为 `rlinf`
 
 ```bash
 helm install rlinf oci://ai-containers-cn-beijing.cr.volces.com/physicalai/rlinf \
-  --version <Chart 版本> \
+  --version 2.0.0 \
   -n "${NS}" -f values.yaml
 ```
 
@@ -326,8 +327,11 @@ Pod 中有两个容器，`-c rlinf` 不能省略。后续命令都在容器内�
 
 ```bash
 mkdir -p /workspace/models
+export BUCKET=ai-infra
 oniond download model RLinf-Pi05-LIBERO-SFT --dir /workspace/models
 ```
+
+模型在 `ai-infra` 桶中，`BUCKET` 环境变量不能省略。
 
 模型会落在 `/workspace/models/RLinf-Pi05-LIBERO-SFT`，训练命令中 actor 与 rollout 的
 `model_path` 都指向这个路径。下载支持断点续传，中断后重跑同一条命令即可。
@@ -401,10 +405,8 @@ rollout 单独关闭时，追加 `+rollout.model.openpi.enable_fused_prefix=fals
 
 ## 5. 优化组合推荐与实测收益
 
-以下性能数据来自 rebase 前、基于上游 `a3816b59` 的版本。当前 `dev` 已适配上游 `c70606f0` 的 OpenPI 实现，GPU 性能和数值回归仍需在目标设备上重测，不能直接沿用这些收益。
-
-**推荐 split：actor 用 fused、rollout 用 compile。** 它是唯一同时拿到两侧收益的组合，在实测的
-全部 5 个场景中端到端都不劣于当场最优的单项优化。
+**colocated 与 ManiSkill 推荐 split（actor 用 fused、rollout 用 compile）；LIBERO disaggregated
+推荐只开 fused**——该场景下 rollout 不在关键路径上，compile 没有端到端收益，fused 单项最优。
 
 ```text
 actor.model.openpi.enable_fused_prefix=true \
@@ -413,29 +415,30 @@ actor.model.openpi.enable_fused_prefix=true \
 +rollout.torch_compile_mode=default
 ```
 
-单机 8×H20 独占节点实测，每组重复 2～3 次，`±` 为 run 间标准差：
+单机 8×H20 独占节点、本版本代码与镜像实测，每组重复 2 次，`±` 为 run 间标准差：
 
-| 场景 | baseline | fused | compile | **split** |
+| 场景 | baseline | fused | compile | split |
 |---|---|---|---|---|
-| **LIBERO colocated 8 卡（本文配置）** | 102.98±0.90 s | −6.91% | −3.14% | **−8.31%** |
-| LIBERO disaggregated 4+4 | 103.23±0.24 s | −4.15% | −2.40% | +1.12% |
-| ManiSkill disaggregated 4+4 | 221.85±1.14 s | −4.55% | −5.89% | **−6.24%** |
-| LIBERO colocated 4 卡（对比） | 89.74±2.04 s | −11.53% | −2.83% | **−14.24%** |
+| **LIBERO colocated 8 卡（本文配置）** | 85.07±0.28 s | −5.37% | −1.95% | **−5.87%** |
+| LIBERO disaggregated 4+4 | 87.36±0.04 s | **−7.20%** | +0.02% | −5.57% |
+| ManiSkill disaggregated 4+4 | 215.58±0.58 s | −4.30% | −6.63% | **−5.85%** |
+| LIBERO colocated 4 卡（对比） | 75.94±0.68 s | −6.16% | −3.78% | **−6.98%** |
 
-> split 相对当场最优单项的领先幅度，在每个场景都小于二者 run 间标准差之和，因此应理解为
-> **"不劣于最优单项"** 而非"严格更优"。它可靠的优势在阶段指标：见下表。
+> colocated 下 split 领先 fused 的幅度与 run 间方差相当，ManiSkill 下 split 与 compile 也在
+> 方差内持平，因此应理解为 **"不劣于最优单项"** 而非"严格更优"。它可靠的优势在阶段指标：见下表。
 
-各优化项的稳态收益（五个场景实测）：
+各优化项的稳态收益（四个场景实测）：
 
 | 优化项 | 观察指标 | 相对 baseline | 备注 |
 |---|---|---|---|
-| Fused Prefix Kernel | `time/actor_training` | **−6.6%～−9.4%** | 收益随卡数缩水：4 卡 −9.4%、8 卡 −6.6% |
-| Rollout 图编译 | `time/rollout/predict` | **−12.1%～−13.5%** | 与卡数无关，4 卡与 8 卡分别为 −12.18% / −12.19% |
+| Fused Prefix Kernel | `time/actor_training` | **−5.4%～−7.3%** | colocated 下收益随卡数略缩水：4 卡 −6.2%、8 卡 −5.4% |
+| Rollout 图编译 | `time/rollout/predict` | **−10.9%～−14.0%** | 受卡数影响不大，4 卡与 8 卡分别为 −14.0% / −12.4% |
 | 异步权重同步 | — | 单机无可测收益 | 已在 4 卡与 8 卡 disaggregated 两处确认，面向跨机场景 |
 
-**收益不随卡数等比放大。** 每卡工作量不变时，4→8 卡端到端收益接近腰斩（split −14.24% →
-−8.31%）。根因是 `no_shard` 的 all-reduce 随卡数变贵：同样的每卡工作量，`time/actor_training`
-从 74.63 s 涨到 86.38 s（+15.7%）。因此**卡更多不等于优化收益更大**，扩容时应重新评估。
+**收益不随卡数等比放大。** 每卡工作量不变时，4→8 卡端到端收益仍在缩水（split −6.98% →
+−5.87%）。根因是 `no_shard` 的 all-reduce 随卡数变贵：同样的每卡工作量，baseline 的
+`time/actor_training` 从 75.84 s 涨到 84.93 s（+12.0%）。因此**卡更多不等于优化收益更大**，
+扩容时应重新评估。
 
 fused 与 compile **不要同时落在 rollout 上**。两者直接叠加会互相抵消，rollout 推理收益从 −12%
 掉到 −0% 至 −2%——上面 split 的写法中那行
@@ -816,9 +819,304 @@ JSON 并定义目标键集，因此其特征名与维度必须与 `robot_client`
 会在一次往返中相互抵消，却仍然在真机上是错的。上硬件之前，先用导出结果复跑一次离线评测，
 确认它能复现源检查点的成绩。
 
+
+## 10. 变体：用 GR00T N1.7 训练 LIBERO
+
+与主线的区别是模型与配置：GR00T N1.7 用同步 PPO 入口 `train_embodied_agent.py` 和 `gr00t_n1d7` 虚拟环境，没有 π₀.₅ 那组优化开关。
+
+下载 backbone 与 LIBERO 检查点：
+
+```bash
+export BUCKET=ai-infra
+oniond download model Cosmos-Reason2-2B --dir /workspace/models
+oniond download model GR00T-N1.7-LIBERO --include 'libero_spatial/*' \
+  --exclude 'libero_spatial/global_step*' --dir /workspace/models
+```
+
+批量形状按每卡 4 个 env、每卡 batch 16 / micro 2 缩放，8 卡即 `env.train.total_num_envs=32`、`actor.global_batch_size=128`（配置默认值是 2 卡形状）：
+
+```bash
+cd /workspace/RLinf
+source switch_env gr00t_n1d7
+
+export EMBODIED_PATH=/workspace/RLinf/examples/embodiment
+export PYTHONPATH=/workspace/RLinf:${PYTHONPATH:-}
+export MUJOCO_GL=egl
+export PYOPENGL_PLATFORM=egl
+export ROBOT_PLATFORM=LIBERO
+
+export RUN_NAME="$(date +%Y%m%d-%H%M%S)-gr00t-libero"
+export LOG_DIR="/workspace/RLinf/logs/${RUN_NAME}"
+mkdir -p "${LOG_DIR}"
+
+setsid python examples/embodiment/train_embodied_agent.py \
+  --config-path "${EMBODIED_PATH}/config" \
+  --config-name libero_spatial_ppo_gr00t_n1d7 \
+  runner.logger.log_path="${LOG_DIR}" \
+  runner.logger.experiment_name="${RUN_NAME}" \
+  +runner.run_id="${RUN_NAME}" \
+  env.train.total_num_envs=32 \
+  actor.global_batch_size=128 \
+  actor.model.model_path=/workspace/models/GR00T-N1.7-LIBERO/libero_spatial \
+  actor.model.backbone_model_path=/workspace/models/Cosmos-Reason2-2B \
+  rollout.model.backbone_model_path=/workspace/models/Cosmos-Reason2-2B \
+  > "${LOG_DIR}/run.log" 2>&1 < /dev/null &
+echo $! > "${LOG_DIR}/driver.pid"
+```
+
+查看进度、checkpoint 与面板的用法与主线相同。
+
+## 11. 变体：用 ManiSkill 训练 π₀.₅
+
+ManiSkill 的物理与渲染都在 GPU 上。需要对应的 SFT 检查点和任务资产，资产下载后拷入源码树：
+
+```bash
+export BUCKET=ai-infra
+oniond download model RLinf-Pi05-ManiSkill-25Main-SFT --dir /workspace/models
+oniond download dataset maniskill_assets --dir /workspace/assets
+cp -r /workspace/assets/maniskill_assets/carrot \
+      /workspace/assets/maniskill_assets/partnet_mobility \
+      /workspace/RLinf/rlinf/envs/sim/maniskill/assets/
+```
+
+配置默认值就是 8 卡形状（320 个 env、global batch 5120）；改卡数按每卡 40 个 env、每卡 batch 640 缩放。π₀.₅ 的优化开关同样适用：
+
+```bash
+cd /workspace/RLinf
+source switch_env openpi
+
+export EMBODIED_PATH=/workspace/RLinf/examples/embodiment
+export PYTHONPATH=/workspace/RLinf:${PYTHONPATH:-}
+export MUJOCO_GL=egl
+export PYOPENGL_PLATFORM=egl
+export ROBOT_PLATFORM=maniskill
+
+export RUN_NAME="$(date +%Y%m%d-%H%M%S)-pi05-maniskill"
+export LOG_DIR="/workspace/RLinf/logs/${RUN_NAME}"
+mkdir -p "${LOG_DIR}"
+
+setsid python examples/embodiment/train_embodied_agent.py \
+  --config-path "${EMBODIED_PATH}/config" \
+  --config-name maniskill_ppo_openpi_pi05 \
+  runner.logger.log_path="${LOG_DIR}" \
+  runner.logger.experiment_name="${RUN_NAME}" \
+  +runner.run_id="${RUN_NAME}" \
+  actor.model.model_path=/workspace/models/RLinf-Pi05-ManiSkill-25Main-SFT \
+  rollout.model.model_path=/workspace/models/RLinf-Pi05-ManiSkill-25Main-SFT \
+  actor.model.openpi.enable_fused_prefix=true \
+  +rollout.model.openpi.enable_fused_prefix=false \
+  +rollout.enable_torch_compile=true +rollout.torch_compile_mode=default \
+  > "${LOG_DIR}/run.log" 2>&1 < /dev/null &
+echo $! > "${LOG_DIR}/driver.pid"
+```
+
 ---
 
-# 三、常见问题
+# 三、在昇腾 950PR 上运行训练
+
+950PR 上的训练不走 Kubernetes，直接在宿主机上用 Docker 拉起 `rlinf-npu` 镜像。前提：昇腾驱动已安装（`npu-smi info` 能列出 NPU）、Docker 可用。
+
+## 1. 启动容器
+
+```bash
+export IMG=ai-containers-cn-beijing.cr.volces.com/physicalai/rlinf-npu:<镜像版本>
+docker pull "${IMG}"
+
+docker run -d --name rlinf --privileged --net=host --shm-size 256g \
+  -v /data/models:/workspace/dataset:ro \
+  -v /data/rlinf-logs:/rlinf-logs \
+  -v /usr/local/Ascend/driver:/usr/local/Ascend/driver:ro \
+  -v /usr/local/dcmi:/usr/local/dcmi:ro \
+  -v /usr/local/sbin/npu-smi:/usr/local/sbin/npu-smi:ro \
+  -v /etc/ascend_install.info:/etc/ascend_install.info:ro \
+  "${IMG}" sleep infinity
+
+docker exec -it rlinf bash
+```
+
+镜像自带 `/root/RLinf` 源码和各模型的虚拟环境（`/opt/venv`，用 `switch_env` 切换）。`/data/models` 是宿主机上的模型目录，挂载到容器内配置所引用的 `/workspace/dataset`。进入容器后先确认 `npu-smi info` 能列出 NPU。
+
+## 2. 准备模型与资产
+
+在宿主机（或容器内）用 oniond 下载，落到上面挂载的模型目录：
+
+```bash
+export BUCKET=ai-infra
+oniond download model RLinf-Pi05-LIBERO-SFT --dir /data/models
+oniond download model RLinf-Pi05-ManiSkill-25Main-SFT --dir /data/models
+oniond download model Cosmos-Reason2-2B --dir /data/models
+oniond download model GR00T-N1.7-LIBERO --include 'libero_spatial/*' \
+  --exclude 'libero_spatial/global_step*' --dir /data/models
+oniond download dataset maniskill_assets --dir /data/assets
+```
+
+ManiSkill 的任务资产要拷进容器内的源码树：
+
+```bash
+docker exec rlinf mkdir -p /root/RLinf/rlinf/envs/sim/maniskill/assets
+docker cp /data/assets/maniskill_assets/carrot rlinf:/root/RLinf/rlinf/envs/sim/maniskill/assets/
+docker cp /data/assets/maniskill_assets/partnet_mobility rlinf:/root/RLinf/rlinf/envs/sim/maniskill/assets/
+```
+
+## 3. 运行推荐配置
+
+三个场景的推荐配置以配置文件的形式随仓库提供，昇腾侧优化（融合 attention / RMSNorm / RoPE、`skip_masked_images`、`skip_reset_renders`，GR00T 的关 offload 与 `shard_grad_op`）都已内置：
+
+| 场景 | 配置 | 虚拟环境 |
+|---|---|---|
+| π₀.₅ × LIBERO | `libero_spatial_ppo_openpi_pi05_ascend` | `openpi` |
+| GR00T N1.7 × LIBERO | `libero_spatial_ppo_gr00t_n1d7_ascend` | `gr00t_n1d7` |
+| π₀.₅ × ManiSkill | `maniskill_ppo_openpi_pi05_ascend` | `openpi` |
+
+950PR 没有图形栈，渲染后端用 `osmesa`。在容器内启动（以 π₀.₅ × LIBERO 为例）：
+
+```bash
+cd /root/RLinf
+source switch_env openpi
+unset PYTHONPATH
+export REPO_PATH=/root/RLinf
+export ROBOT_PLATFORM=LIBERO    # ManiSkill 场景不设置
+export HF_HUB_OFFLINE=1
+
+bash tests/e2e_tests/embodied/run.sh libero_spatial_ppo_openpi_pi05_ascend osmesa \
+  runner.max_epochs=<步数> \
+  runner.logger.log_path=/rlinf-logs/<run 名>
+ray stop
+```
+
+配置默认把三个组件共置在卡 0–1。扩到 8 卡时按每卡 8 个 env、每卡 batch 64 放大，并把 horizon 恢复为完整的 240 步：
+
+```text
+"~cluster.component_placement" \
+"+cluster.component_placement={actor: 0-7, env: 0-7, rollout: 0-7}" \
+env.train.total_num_envs=64 \
+env.train.max_episode_steps=240 \
+env.train.max_steps_per_rollout_epoch=240 \
+actor.global_batch_size=512 \
+actor.micro_batch_size=16
+```
+
+## 4. async PPO
+
+async 入口在 950PR 上同样可用，配置与第二部分第 6 节相同，渲染后端换成 `osmesa`、昇腾融合算子用覆盖打开。4 卡的参考命令：
+
+```bash
+cd /root/RLinf
+source switch_env openpi
+export EMBODIED_PATH=/root/RLinf/examples/embodiment
+export PYTHONPATH=/root/RLinf
+export MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa
+export ROBOT_PLATFORM=LIBERO HF_HUB_OFFLINE=1
+
+python examples/embodiment/train_async.py \
+  --config-path "${EMBODIED_PATH}/config" \
+  --config-name libero_spatial_async_ppo_openpi_pi05 \
+  "~cluster.component_placement" \
+  "+cluster.component_placement={actor: 0-3, env: 0-3, rollout: 0-3}" \
+  runner.logger.log_path=/rlinf-logs/<run 名> \
+  runner.logger.experiment_name=<run 名> \
+  runner.val_check_interval=-1 runner.save_interval=-1 \
+  env.train.total_num_envs=64 \
+  env.train.max_episode_steps=120 env.train.max_steps_per_rollout_epoch=120 \
+  algorithm.group_size=2 algorithm.update_epoch=2 \
+  actor.global_batch_size=128 actor.micro_batch_size=32 \
+  actor.model.model_path=/workspace/dataset/RLinf-Pi05-LIBERO-SFT \
+  rollout.model.model_path=/workspace/dataset/RLinf-Pi05-LIBERO-SFT \
+  actor.model.openpi.npu_fused_attention=true \
+  actor.model.openpi.npu_fused_rms_norm=true \
+  actor.model.openpi.npu_fused_rope=true \
+  ++env.train.skip_reset_renders=true
+```
+
+---
+
+# 四、异构：把仿真卸载到 NVIDIA 仿真卡
+
+训练卡不一定擅长仿真：950PR 没有图形栈，H20 的图形单元很少。远程仿真层通过 HeteroPulse 库把仿真工作卸载到一台带 NVIDIA 卡的机器上，按仿真器分两种切法：
+
+| 切法 | 适用 | 训练机上跑什么 | 仿真机上跑什么 | 训练侧配置 |
+|---|---|---|---|---|
+| 渲染远程 | LIBERO 等 MuJoCo 系 | 物理、观测、reset | 只做渲染 | `++env.train.remote_render.address=<ip>:18990` |
+| 整 env 远程 | ManiSkill（物理要 GPU） | env worker 只转发 | 整个仿真器 | `++env.train.remote.address=<ip>:18991` |
+
+训练机与仿真机都需要 HeteroPulse（0.2.0 起，本版本镜像的各具身 venv 已预装）。详细机制、网络与规格建议见仓库文档的 remote_render 与 remote_env 两篇指南。
+
+## 1. 在集群里拉起仿真卡 Pod（H20 场景）
+
+训练在 H20 Pod 里、仿真卡也在同一集群时，用一个单卡 Pod 做仿真服务。把 `nodeSelector` 指向仿真卡节点：
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rlinf-sim
+  namespace: rlinf
+  labels: { app: rlinf-sim }
+spec:
+  restartPolicy: Always
+  nodeSelector:
+    kubernetes.io/hostname: <仿真卡节点>
+  containers:
+    - name: sim
+      image: ai-containers-cn-beijing.cr.volces.com/physicalai/rlinf:<镜像版本>
+      args: ["sleep", "infinity"]
+      env:
+        - { name: NVIDIA_DRIVER_CAPABILITIES, value: all }
+      resources:
+        requests: { cpu: "8", memory: 32Gi, nvidia.com/gpu: "1" }
+        limits:   { cpu: "28", memory: 64Gi, nvidia.com/gpu: "1" }
+      volumeMounts:
+        - { name: dshm, mountPath: /dev/shm }
+  volumes:
+    - name: dshm
+      emptyDir: { medium: Memory, sizeLimit: 32Gi }
+```
+
+`kubectl apply` 后拿到 Pod IP（`kubectl get pod rlinf-sim -o wide`），在 Pod 里启动需要的服务：
+
+```bash
+# 渲染服务（LIBERO）：不需要仿真资产。--gpus 取 GPU 编号（逗号分隔），不是数量。
+# 渲染服务端的 MuJoCo 版本必须与训练端一致：π₀.₅（openpi，MuJoCo 3.8）和
+# GR00T（gr00t_n1d7，MuJoCo 3.6）的 venv 版本不同，两个模型都用时各起一个服务
+kubectl exec rlinf-sim -n rlinf -- bash -c \
+  'source switch_env openpi && MUJOCO_GL=egl PYOPENGL_PLATFORM=egl \
+   heteropulse-render --port 18990 --gpus 0 --procs-per-gpu 4'
+
+# env 服务（ManiSkill）：需要 RLinf 源码与 ManiSkill 任务资产（见第二部分第 11 节）
+kubectl exec rlinf-sim -n rlinf -- bash -c \
+  'source switch_env openpi && cd /root/RLinf && PYTHONPATH=/root/RLinf \
+   MUJOCO_GL=egl PYOPENGL_PLATFORM=egl ROBOT_PLATFORM=maniskill \
+   python -m rlinf.envs.remote.env_server --port 18991 --gpus 0'
+```
+
+## 2. 让训练连上仿真服务
+
+LIBERO（π₀.₅ 与 GR00T 相同）在原有训练命令上追加一行即可，物理仍在训练机上：
+
+```text
+++env.train.remote_render.address=<rlinf-sim 的 Pod IP>:18990
+```
+
+ManiSkill 整 env 远程还要把 env worker 放到不占卡的节点组上：
+
+```text
+"~cluster.component_placement" \
+"+cluster.component_placement={actor: 0-7, rollout: 0-7, env: {node_group: sim, placement: \"0:0\"}}" \
+"+cluster.node_groups=[{label: sim, node_ranks: 0, ignore_hardware: true}]" \
+++env.train.remote.address=<rlinf-sim 的 Pod IP>:18991
+```
+
+远程训练的健康状况看 `time/env/env/remote_{round_trip,server,transfer}`（渲染远程为 `remote_render_*`）：`remote_transfer` 接近零说明网络不是瓶颈。配置校验会拒绝与远程不兼容的功能组合（逐步视频录制、数据采集、外部奖励模型等），报错信息会说明原因。
+
+## 3. 950PR 配 NVIDIA 仿真卡
+
+950PR 做训练、NVIDIA 卡做仿真的组合与上面相同：仿真服务跑在 GPU 机器上（裸机或容器均可），950PR 容器内的训练命令追加同样的 `remote_render.address` 或 `remote.address` 覆盖。LIBERO 选渲染远程（一张 L20 或 4090 可以带满 16 张 950PR），ManiSkill 选整 env 远程（开 MPS 后两张 950PR 共用一张仿真卡）。配比与实测数据见 [远程仿真报告](docs/performance/remote_sim_ascend950pr.md)。
+
+> 本轮发布在 K8s 集群内验证了两种切法的完整链路；950PR 到仿真机的组网未在本轮复测，部署步骤沿用上一轮验证过的流程。
+
+---
+
+# 五、常见问题
 
 ## 部署阶段
 
@@ -843,6 +1141,10 @@ JSON 并定义目标键集，因此其特征名与维度必须与 `robot_client`
 | 任务长时间处于 pending 状态 | 模型与环境仍在初始化，可查看 `${LOG_DIR}/run.log` |
 | `metrics.log` 不存在 | 第一个 RL step 尚未完成，可继续查看 `run.log` |
 | Hydra 报 `Key ... is not in struct` | 配置中未预定义的键需保留 `+` 前缀，如 `+actor.sync_weight_no_wait=true` |
+| `oniond download` 找不到模型 | 具身模型与资产在 `ai-infra` 桶，先 `export BUCKET=ai-infra` |
+| ManiSkill 报 `No such file or directory: ...maniskill/assets/carrot/...` | 任务资产没有拷入源码树，见第二部分第 11 节或第三部分第 2 节 |
+| 950PR 日志出现 `No module named 'acl'`、`Failed to detect NPU type` | Ray 探测 NPU 型号的提示，不影响训练，worker 仍按 placement 使用 NPU |
+| 远程仿真连接被拒，提示代码哈希不一致 | 训练机与仿真机的 `rlinf/envs` 版本不同，对齐镜像或源码后重试 |
 | 首个 step 耗时明显偏长 | 模型与环境初始化的固有开销。启用图编译时还包含首次编译时间，不应据此判断稳态性能 |
 | 训练异常退出后残留 Ray 进程 | 执行 `ray stop --force` 后重新启动训练 |
 
