@@ -28,18 +28,15 @@ helm.sh/chart: {{ include "rlinf.chart" . }}
 {{- end }}
 
 {{/*
-The chart ships no default registry or tag, so catch both here: an empty one would otherwise
-render as "repo:" or ":tag" and surface much later as a confusing ImagePullBackOff.
+The chart ships no default image tag, so catch it here: an empty tag would otherwise render as
+"repo:" and surface much later as a confusing ImagePullBackOff.
 */}}
 {{- define "rlinf.image.validate" -}}
 {{- if not .Values.image.tag }}
 {{- fail "image.tag is required: the chart does not track the image version. Pass --set image.tag=<tag> (and dashboard.image.tag if the dashboard is built separately)." }}
 {{- end }}
 {{- if not .Values.image.repository }}
-{{- fail "image.repository is required: the chart names no registry. Pass --set image.repository=<registry>/<repository>." }}
-{{- end }}
-{{- if and .Values.dashboard.enabled (not .Values.dashboard.image.repository) }}
-{{- fail "dashboard.image.repository is required while dashboard.enabled=true: pass --set dashboard.image.repository=<registry>/<repository>, or --set dashboard.enabled=false to drop the sidecar." }}
+{{- fail "image.repository is required." }}
 {{- end }}
 {{- if not .Values.persistence.storageClass }}
 {{- fail "persistence.storageClass is required: an empty storageClassName means 'disable dynamic provisioning' to Kubernetes, so the claim would never bind. Pass --set persistence.storageClass=<class> (kubectl get storageclass)." }}

@@ -9,12 +9,10 @@
 nameOverride: ""
 
 image:
-  # REQUIRED, and deliberately empty like the tag below: the chart names no registry, so one
-  # chart serves whichever registry holds your build. Upstream publishes to Docker Hub as
+  # Point this at whichever registry holds your build. The published images are on Docker Hub as
   # rlinf/rlinf (see docs/rst_source/start/installation.rst for the available tags); an internal
   # mirror or private registry works the same way.
-  # Pass it at deploy time: `--set image.repository=<registry>/<repository>`.
-  repository: ""
+  repository: rlinf/rlinf
   # REQUIRED, and deliberately empty: the chart does not track the image. Builds are tagged per
   # commit and there is no `latest`, so hardcoding one here would mean republishing the chart for
   # every build — the chart version and the image version are not the same thing.
@@ -70,9 +68,8 @@ dashboard:
   enabled: true
 
   image:
-    # REQUIRED while the dashboard is enabled, and empty for the same reason as image.repository.
     # Built from dashboard/Dockerfile in this repository.
-    repository: ""
+    repository: rlinf/rlinf-dashboard
     # Empty means "follow image.tag" — both images come out of the same build and should move
     # together. Set it only to deliberately pin them apart.
     tag: ""

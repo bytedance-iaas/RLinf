@@ -16,15 +16,13 @@ else still applies.
 
 ```bash
 helm install rlinf ./docker/charts/rlinf -n rlinf --create-namespace \
-  --set image.repository=<registry>/<repository> \
   --set image.tag=<tag> \
-  --set dashboard.image.repository=<registry>/<repository> \
   --set persistence.storageClass=<block-storage-class>
 ```
 
 That gives you the pod, the disk and both dashboards reachable in-cluster. APIG is off by default.
-Both image repositories, `image.tag` and `persistence.storageClass` have no defaults the chart
-could guess, so it fails at render time rather than deploying something broken.
+`image.tag` and `persistence.storageClass` have no defaults the chart could guess, so it fails at
+render time rather than deploying something broken.
 
 Keep the release name short and stable: object names, the PVC (`workspace-<release>-0`) and Ray's
 per-pod DNS (`<release>-0.<release>.<ns>.svc`) are all derived from it. Renaming an existing
