@@ -6,7 +6,7 @@ RLinf 提供两种互补的性能理解工具，面向不同层次：
 - **GPU Profiling**\ （``cluster.profiling``）：对\ *单个*\ worker 进程的低层系统级
   profiling。它用特定后端的 profiler（``nsys``/``rocprof-sys``/``torch_npu.profiler``）包装指定的 worker group，采集设备 kernel、显存流量、NVTX range 和 CPU 活动。用于回答“某个
   GPU/进程逐个 kernel 在做什么？”。
-- **Tracing**\ （``cluster.tracer``）：\ *跨所有 worker 和 runner*\ 的 RLinf 自身计时区间的高层时间线——step、阶段，以及 ``generate``、``run_training``、``interact``
+- **Tracing**\ （``cluster.tracer``）：\ *跨所有 worker 和 runner*\ 的 RLinf 自身计时区间的高层时间线——step、阶段，以及 ``generate``、``interact``
   等 worker RPC。开销极低，用于回答“各 worker 的阶段如何重叠、关键路径在哪？”。见下文 `Tracing`_。
 
 两者相互独立，可同时开启。本页其余部分介绍 GPU Profiling；Tracing 见文末。
@@ -372,7 +372,7 @@ RLinf 会自动从 ``output_dir`` 推导 ``ROCPROFSYS_OUTPUT_PATH`` 和 ``ROCPRO
 华为昇腾：Ascend PyTorch Profiler（``backend: torch_npu``\ ）
 -------------------------------------------------------------
 
-另外两个后端的做法是用 profiler 命令包装 worker 的解释器。昇腾不同：采集在 worker 进程内部进行，围绕 runner 指定的 step 开启和关闭，因此不涉及启动命令的包装，被记录的也只有所选的那些 step。
+另外两个后端的做法是用 profiler 命令包装 worker 的解释器。昇腾不同：采集在 worker 进程内部完成，围绕 runner 指定的 step 开启和关闭，因此不涉及启动命令的包装，被记录的也只有所选的那些 step。
 
 .. code-block:: yaml
 

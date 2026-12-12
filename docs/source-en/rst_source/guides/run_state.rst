@@ -64,7 +64,8 @@ that matter most:
    * - ``progress``
      - ``step`` / ``max_steps`` / ``epoch``, plus ``step_semantics``.
    * - ``timing``
-     - ``elapsed_s``, ``step_time_p50``, ``eta_s``, and ``eta_confidence``.
+     - Wall-clock seconds elapsed, the median step duration, and the estimated
+       time to finish together with how trustworthy that estimate is.
    * - ``latest_checkpoint``
      - Mirrors the last line of ``checkpoints.jsonl``.
    * - ``exit``
