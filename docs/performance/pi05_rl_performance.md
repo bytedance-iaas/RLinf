@@ -1,5 +1,11 @@
 # π₀.₅ 强化学习性能报告
 
+> 本报告的数据测于基于上游 `a3816b59` 的版本。`0.4.0-bytedance`（基于上游 `534de60e`）对
+> 全部四个场景做了复测：结论的方向不变，但 baseline 变快、相对收益变小，且 LIBERO
+> disaggregated 下 fused 单项超过了 split。最新数字以
+> [RELEASE_NOTES](../../RELEASE_NOTES.md) 与 [QUICKSTART](../../QUICKSTART.md) 第二部分第 5 节为准；
+> 本文的测试方法与口径仍然适用。
+
 本报告给出 RLinf 三项自研性能优化在 π₀.₅ 上的实测数据：Fused Prefix Kernel、Rollout 图编译
 与异步权重同步。
 
