@@ -73,7 +73,16 @@ fi
 # keeps the chart's identity in one place and this script out of the business of
 # parsing YAML.
 mkdir -p "${work}/pkg"
-helm lint "${chart_dir}" --set image.tag=ci-lint --set persistence.storageClass=ci-lint
+lint_args=(--set image.tag=ci-lint --set persistence.storageClass=ci-lint)
+
+# `helm lint` checks the chart's shape. It does NOT fail on a template error -- helm 4 logs
+# `funcMap fail` at INFO and still exits 0 -- so `helm template` is the gate that catches one.
+# Both shapes are rendered: the dashboard sidecar brings a Service port with it, and
+# dashboard.enabled=false drops both.
+helm lint "${chart_dir}" "${lint_args[@]}"
+helm template lint-check "${chart_dir}" "${lint_args[@]}" >/dev/null
+helm template lint-check "${chart_dir}" "${lint_args[@]}" --set dashboard.enabled=false >/dev/null
+
 helm package "${chart_dir}" --destination "${work}/pkg"
 package="$(echo "${work}/pkg"/*.tgz)"
 
@@ -101,13 +110,22 @@ printf '%s' "${HELM_REGISTRY_PASSWORD}" |
 # a no-op.
 #
 # Name and version come from the package helm just built, so they cannot drift from what is
-# about to be pushed.
-chart_meta="$(helm show chart "${package}")"
-name="$(awk '$1 == "name:" { print $2; exit }' <<< "${chart_meta}")"
-version="$(awk '$1 == "version:" { print $2; exit }' <<< "${chart_meta}")"
+# about to be pushed: its top-level directory is the chart name, and the file is
+# <name>-<version>.tgz. Matching keys in `helm show chart` output instead also hits nested ones,
+# such as a maintainer's name or a dependency's version.
+entries="$(tar -tzf "${package}")"
+name="${entries%%/*}"
+file="${package##*/}"
+[[ "${file}" == "${name}-"*.tgz ]] ||
+  { echo "error: cannot read the chart version from ${file} (chart name ${name})" >&2; exit 1; }
+version="${file#"${name}-"}"
+version="${version%.tgz}"
 ref="oci://${registry}/${namespace}/${name}"
 
-if helm show chart "${ref}" --version "${version}" --registry-config "${config}" >/dev/null 2>&1; then
+# Only a definite "not found" means the version is unpublished. Any other failure (a 5xx, a
+# timeout, refused credentials) says nothing about it and stops the run, since a push could
+# overwrite a published version. The colon matters: a 401 reads `basic credential not found`.
+if lookup_err="$(helm show chart "${ref}" --version "${version}" --registry-config "${config}" 2>&1 >/dev/null)"; then
   # Without diff there is no way to tell a rebuild from a real conflict, and guessing either way
   # is worse than saying so: guessing "identical" silently drops a changed chart, guessing
   # "different" fails every rebuild.
@@ -133,6 +151,11 @@ if helm show chart "${ref}" --version "${version}" --registry-config "${config}"
   echo "error: ${name} ${version} is already in the registry, with DIFFERENT content." >&2
   echo "       A published version is never replaced. Bump version: in" >&2
   echo "       ${chart_dir}/Chart.yaml and push that instead." >&2
+  exit 1
+elif [[ "${lookup_err}" != *": not found" ]]; then
+  echo "error: cannot tell whether ${name} ${version} is already published:" >&2
+  printf '       %s\n' "${lookup_err}" >&2
+  echo "       Nothing was pushed. Retry once the registry answers." >&2
   exit 1
 fi
 
