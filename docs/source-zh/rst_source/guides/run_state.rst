@@ -41,7 +41,7 @@ RLinf 现有的 logger（TensorBoard、wandb、SwanLab）属于\ **数据面**\ 
    * - ``state``
      - ``pending`` · ``running`` · ``finished`` · ``failed`` · ``stopped``。仅代表写侧事实。
    * - ``phase``
-     - driver 最内层的活跃阶段（``rollout``、``train``、``eval`` 等），取自 driver 当前所在的计时 scope。
+     - driver 最内层的活跃阶段（``rollout``、``train``、``eval`` 等），取自 driver 所在的计时 scope。
    * - ``components``
      - 异步 runner 下 ``env`` / ``rollout`` / ``actor`` 各自是否活跃。单个 ``phase`` 无法表达三个组件并发。
    * - ``heartbeat_at``
@@ -53,7 +53,7 @@ RLinf 现有的 logger（TensorBoard、wandb、SwanLab）属于\ **数据面**\ 
    * - ``progress``
      - ``step`` / ``max_steps`` / ``epoch``，以及 ``step_semantics``。
    * - ``timing``
-     - ``elapsed_s``、``step_time_p50``、``eta_s``、``eta_confidence``。
+     - 已运行的墙钟秒数、step 耗时中位数，以及预计完成时间和这一估计的可信度。
    * - ``latest_checkpoint``
      - 镜像 ``checkpoints.jsonl`` 的最后一行。
    * - ``exit``

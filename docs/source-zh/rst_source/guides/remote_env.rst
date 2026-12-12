@@ -5,7 +5,7 @@
 
 ManiSkill 的 GPU 物理需要 CUDA。没有 CUDA 时，ManiSkill 只能退回 CPU 物理，每个进程只跑一个环境，而一张 GPU 上可以同时跑几百个。改用远程仿真后，EnvWorker 在原本构造仿真器的地方构造一个代理。代理在 env 服务上开一个会话，服务在自己的一张 GPU 上构造真正的环境；之后每次 chunk step，代理把动作发过去，再把环境在 chunk 末尾返回的结果取回来。下面我们先启动服务，再让一次训练连上它，然后看看网络上传的是什么、怎样保证训练可复现，以及 GPU 机器该怎么配。
 
-LIBERO 还有一个更轻的选择。它的物理在 CPU 上很便宜，需要 GPU 的只是渲染，所以 :doc:`remote_render` 把物理留在 policy 旁边，只把“画”这一步交给 GPU 机器。这种模式传的数据更少，视频录制和数据采集也照常可用；只有当训练机器的 CPU 撑不住 LIBERO 的物理时，才需要把整个 LIBERO 环境放到远程。
+LIBERO 还有一个更轻的选择。它的物理在 CPU 上很便宜，需要 GPU 的只是渲染，所以 :doc:`remote_render` 把物理留在 policy 旁边，只把“画”这一步交给 GPU 机器。这种模式传的数据更少，视频录制和数据采集也照常可用；只有训练机器的 CPU 撑不住 LIBERO 的物理时，才需要把整个 LIBERO 环境放到远程。
 
 启动 env 服务
 -------------
@@ -18,7 +18,7 @@ env 服务是 GPU 机器上的一个独立进程。它不加入 Ray 集群，也
 
 这条命令会：
 
-1. 监听 18991 端口。每有一个代理连上来，就在 ``--gpus`` 里挑一张 GPU 启动一个进程：先看这张卡上与该代理同一 split 的会话最少，再看总会话数最少，这样训练会话会先铺满各张 GPU，再两个共用一张。这个进程把 ``CUDA_VISIBLE_DEVICES`` 设为这张 GPU；对基于 MuJoCo 的仿真器，还会设置 ``MUJOCO_GL=egl`` 和与之对应的 EGL 设备。``--max-sessions-per-gpu`` 设定每张 GPU 的会话上限，所有 GPU 都满了之后拒绝新会话。
+1. 监听 18991 端口。每有一个代理连上来，就在 ``--gpus`` 里挑一张 GPU 启动一个进程：先看这张卡上与该代理同一 split 的会话最少，再看总会话数最少，这样训练会话会先铺满各张 GPU，再两个共用一张。这个进程被钉在这张 GPU 上；对基于 MuJoCo 的仿真器，渲染走这张卡对应的 EGL 设备。``--max-sessions-per-gpu`` 设定每张 GPU 的会话上限，所有 GPU 都满了之后拒绝新会话。
 2. 在这个进程里，按 EnvWorker 传给代理的 split 配置和参数，用 RLinf 自己的 env 类构造环境，一直服务到代理断开。之后进程退出，释放 GPU。训练机器如果没有关闭连接就失联了，服务会在约三分钟内发现。
 3. 启动时在日志里打印两端共同运行的环境代码的哈希。哈希不同的代理在连接时就会被拒绝（除非它所在的 split 设置了 ``remote.require_same_code: false``），否则两端对环境行为的理解会不一致。
 
@@ -95,13 +95,13 @@ NVIDIA MPS 可以解除第一条限制。在 MPS 控制守护进程下，多个�
 
    export CUDA_MPS_PIPE_DIRECTORY=/tmp/rlinf-mps/pipe CUDA_MPS_LOG_DIRECTORY=/tmp/rlinf-mps/log
    mkdir -p $CUDA_MPS_PIPE_DIRECTORY $CUDA_MPS_LOG_DIRECTORY
-   CUDA_VISIBLE_DEVICES=0 nvidia-cuda-mps-control -d
+   nvidia-cuda-mps-control -d
    python -m rlinf.envs.remote.env_server --port 18991 --gpus 0
 
 只有设置了同一个 ``CUDA_MPS_PIPE_DIRECTORY`` 的进程才会接入这个守护进程，所以同一台机器上的其他用户不受影响。env 服务退出后，用 ``echo quit | nvidia-cuda-mps-control`` 停掉守护进程。
 
 .. warning::
 
-   MPS 守护进程会给它的客户端重新编号 GPU。用 ``CUDA_VISIBLE_DEVICES=2,3`` 启动时，客户端看到的是 0 和 1，要用 GPU 2 的会话会找不到 CUDA 设备。启动守护进程时不要设置 ``CUDA_VISIBLE_DEVICES``，或者设置成不改变编号的值，例如 ``--gpus 0,1`` 对应 ``CUDA_VISIBLE_DEVICES=0,1``。在 GeForce 卡上，守护进程还必须加载宿主驱动的 ``libcuda``：如果容器镜像把 CUDA forward compatibility 的 ``libcuda`` 放在库路径最前面，MPS server 会以错误 804 启动失败。
+   守护进程如果只限定部分 GPU，会给客户端重新编号：用 ``CUDA_VISIBLE_DEVICES=2,3`` 启动时，客户端看到的是 0 和 1，要用 GPU 2 的会话会找不到 CUDA 设备。按上面的方式不加限定地启动守护进程，或者设置成不改变编号的值（``--gpus 0,1`` 对应 ``0,1``）。在 GeForce 卡上，守护进程还必须加载宿主驱动的 ``libcuda``：如果容器镜像把 CUDA forward compatibility 的 ``libcuda`` 放在库路径最前面，MPS server 会以错误 804 启动失败。
 
 以上速度是在没有 policy、用随机动作测得的；换成 π₀.₅ 来出动作时，同样 40 个环境在服务端的步进速度约快 1.4 倍。

@@ -11,7 +11,7 @@ different levels:
   it to answer "what is one GPU/process doing, kernel by kernel?".
 - **Tracing** (``cluster.tracer``): a lightweight, high-level timeline of RLinf's
   own timed sections *across all workers and the runner* — steps, phases, and
-  worker RPCs such as ``generate``, ``run_training``, and ``interact``. It has
+  worker RPCs such as ``generate`` and ``interact``. It has
   negligible overhead and answers "how do the stages across workers overlap, and
   where is the critical path?". See `Tracing`_ below.
 

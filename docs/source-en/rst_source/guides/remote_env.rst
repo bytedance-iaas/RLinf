@@ -4,7 +4,7 @@ Remote Simulators
 This guide shows how to run a simulator on a GPU machine while the env workers,
 the policy and training stay on the training machines. It is for training
 accelerators that cannot run the simulator themselves, such as Ascend NPU
-hosts, and ManiSkill and LIBERO are the simulators it currently supports.
+hosts, and ManiSkill and LIBERO are the simulators it supports.
 
 ManiSkill's GPU physics needs CUDA. Without it, ManiSkill falls back to CPU
 physics, which runs one environment per process instead of hundreds per GPU. With a remote
@@ -45,10 +45,10 @@ What this does:
 1. Listens on port 18991. For every proxy that connects, it starts one process
    on the GPU in ``--gpus`` that holds the fewest sessions of the proxy's split,
    then the fewest sessions overall, so the training sessions spread over the
-   GPUs before two share one. The process sets ``CUDA_VISIBLE_DEVICES`` to that
-   GPU and, for MuJoCo-based simulators, ``MUJOCO_GL=egl`` with the EGL device
-   that matches it. ``--max-sessions-per-gpu`` refuses new sessions once every
-   GPU holds that many.
+   GPUs before two share one. The process is pinned to that GPU and, for
+   MuJoCo-based simulators, renders through that GPU's EGL device.
+   ``--max-sessions-per-gpu`` refuses new sessions once every GPU holds that
+   many.
 2. Builds the proxy's environment in that process with RLinf's own env classes,
    from the split config and arguments EnvWorker passed to the proxy, and serves
    it until the proxy disconnects. Then the process exits and frees the GPU. A
@@ -198,7 +198,7 @@ the env server the same pipe directory:
 
    export CUDA_MPS_PIPE_DIRECTORY=/tmp/rlinf-mps/pipe CUDA_MPS_LOG_DIRECTORY=/tmp/rlinf-mps/log
    mkdir -p $CUDA_MPS_PIPE_DIRECTORY $CUDA_MPS_LOG_DIRECTORY
-   CUDA_VISIBLE_DEVICES=0 nvidia-cuda-mps-control -d
+   nvidia-cuda-mps-control -d
    python -m rlinf.envs.remote.env_server --port 18991 --gpus 0
 
 Only processes that set the same ``CUDA_MPS_PIPE_DIRECTORY`` join this daemon, so
@@ -207,11 +207,11 @@ other users of the machine are unaffected. Stop it with
 
 .. warning::
 
-   An MPS daemon renumbers the GPUs its clients see. Started with
-   ``CUDA_VISIBLE_DEVICES=2,3``, it shows its clients those GPUs as 0 and 1, and
-   a session that asks for GPU 2 finds no CUDA device. Start the daemon with no
-   ``CUDA_VISIBLE_DEVICES``, or with one that keeps the numbering, such as
-   ``CUDA_VISIBLE_DEVICES=0,1`` for ``--gpus 0,1``.
+   A daemon scoped to a subset of the GPUs renumbers them for its clients:
+   started with ``CUDA_VISIBLE_DEVICES=2,3``, it shows its clients those GPUs as 0 and 1,
+   and a session that asks for GPU 2 finds no CUDA device. Start the daemon
+   unscoped, as above, or with a value that keeps the numbering (``0,1`` for
+   ``--gpus 0,1``).
    On GeForce cards, the daemon also needs the host driver's ``libcuda``: a CUDA
    forward-compatibility ``libcuda`` that a container image puts first on the
    library path makes its server fail with error 804.
