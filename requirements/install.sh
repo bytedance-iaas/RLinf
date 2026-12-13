@@ -141,7 +141,8 @@ GITHUB_PREFIX="${GITHUB_PREFIX:-}"
 NO_ROOT=0
 # Install RLinf editable by default inside a full repository checkout so the
 # `rlinf` CLI entry point is available in the venv. Docker builds only copy
-# pyproject.toml and requirements/, so they automatically stay --no-install-project.
+# pyproject.toml, requirements/ and third_party/, so they automatically stay
+# --no-install-project.
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
 if [ -d "$REPO_ROOT/rlinf" ] && [ -f "$REPO_ROOT/README.md" ] && [ -f "$REPO_ROOT/LICENSE" ]; then
     NO_INSTALL_RLINF_CMD=""
@@ -2661,14 +2662,10 @@ install_common_embodied_deps() {
         uv pip install -r $SCRIPT_DIR/embodied/envs/common.txt
     fi
     # Heterogeneous simulation (remote render and remote env server) client and
-    # server. --full-clone: the pinned commit below may not be a branch tip,
-    # which a shallow clone would not contain.
-    local heteropulse_dir
-    heteropulse_dir=$(clone_or_reuse_repo HETEROPULSE_PATH "$VENV_DIR/HeteroPulse" https://github.com/bytedance-iaas/HeteroPulse.git --full-clone)
-    if [ -z "${HETEROPULSE_PATH:-}" ]; then
-        git -C "$heteropulse_dir" checkout a8419da3285ac99ac84f001f380c01c0af81c4ea >&2
-    fi
-    uv pip install "$heteropulse_dir"
+    # server. Vendored under third_party, so an install clones no second
+    # repository; third_party/README.md says where it comes from and how to
+    # refresh it. HETEROPULSE_PATH still points the install at your own checkout.
+    uv pip install "${HETEROPULSE_PATH:-$REPO_ROOT/third_party/heteropulse}"
     if [ "$NO_ROOT" -eq 0 ]; then
         bash $SCRIPT_DIR/sys_deps.sh "$PLATFORM"
     fi
