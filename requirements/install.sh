@@ -141,8 +141,7 @@ GITHUB_PREFIX="${GITHUB_PREFIX:-}"
 NO_ROOT=0
 # Install RLinf editable by default inside a full repository checkout so the
 # `rlinf` CLI entry point is available in the venv. Docker builds only copy
-# pyproject.toml, requirements/ and third_party/, so they automatically stay
-# --no-install-project.
+# pyproject.toml and requirements/, so they automatically stay --no-install-project.
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
 if [ -d "$REPO_ROOT/rlinf" ] && [ -f "$REPO_ROOT/README.md" ] && [ -f "$REPO_ROOT/LICENSE" ]; then
     NO_INSTALL_RLINF_CMD=""
@@ -2662,10 +2661,16 @@ install_common_embodied_deps() {
         uv pip install -r $SCRIPT_DIR/embodied/envs/common.txt
     fi
     # Heterogeneous simulation (remote render and remote env server) client and
-    # server. Vendored under third_party, so an install clones no second
-    # repository; third_party/README.md says where it comes from and how to
-    # refresh it. HETEROPULSE_PATH still points the install at your own checkout.
-    uv pip install "${HETEROPULSE_PATH:-$REPO_ROOT/third_party/heteropulse}"
+    # server. Its wheel travels with the repository, so an install clones no
+    # second repository; requirements/wheels/README.md says where it comes from
+    # and how to move to a later one. HETEROPULSE_PATH installs your own checkout
+    # instead; the glob is unquoted on purpose, so the version can change here
+    # without this line changing with it.
+    if [ -n "${HETEROPULSE_PATH:-}" ]; then
+        uv pip install "$HETEROPULSE_PATH"
+    else
+        uv pip install "$SCRIPT_DIR"/wheels/heteropulse-*.whl
+    fi
     if [ "$NO_ROOT" -eq 0 ]; then
         bash $SCRIPT_DIR/sys_deps.sh "$PLATFORM"
     fi

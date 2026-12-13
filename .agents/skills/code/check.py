@@ -39,8 +39,6 @@ import route  # noqa: E402
 
 CI_WORKFLOW = ".github/workflows/ci-tests.yml"
 HEADER = re.compile(r"# Copyright (\d{4}) The RLinf Authors\.")
-#: Vendored third-party trees, which keep their upstream copyright headers.
-VENDORED = ("third_party/",)
 
 
 def check_pre_commit(paths: list[str]) -> list[route.Finding]:
@@ -166,11 +164,7 @@ def main() -> int:
     if any(c.path.startswith("rlinf/") for c in changes):
         findings += check_init()
     for change in present:
-        if (
-            change.status == "A"
-            and change.path.endswith(".py")
-            and not change.path.startswith(VENDORED)
-        ):
+        if change.status == "A" and change.path.endswith(".py"):
             findings += check_header(change.path)
         if change.status == "A" and re.fullmatch(
             r"tests/unit_tests/test_\w+\.py", change.path

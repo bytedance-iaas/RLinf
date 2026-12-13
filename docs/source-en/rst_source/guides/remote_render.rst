@@ -20,20 +20,19 @@ Start a Render Server
 ---------------------
 
 Remote rendering runs through HeteroPulse, a package RLinf uses for remote
-simulation. RLinf vendors it under ``third_party/heteropulse`` and
+simulation. Its wheel travels with this repository and
 ``requirements/install.sh`` installs it into the embodied environments, so the
 training machines need no step of their own.
 
 The render server is a standalone process on the GPU machine. It needs no RLinf
 installation: only HeteroPulse with the MuJoCo version the training machines
 run, and an NVIDIA driver with EGL. Nothing simulator-specific goes on the
-machine: no LIBERO assets, no robosuite scene files. Install it from an RLinf
-checkout on that machine — the directory is all it needs, RLinf itself is not
-installed:
+machine: no LIBERO assets, no robosuite scene files. Install the wheel from an
+RLinf checkout on that machine:
 
 .. code-block:: bash
 
-   pip install "./third_party/heteropulse[render]" mujoco==3.3.7   # the training machines' version
+   pip install "requirements/wheels/heteropulse-0.2.0-py3-none-any.whl[render]" mujoco==3.3.7   # the training machines' version
    heteropulse-render --port 18990 --gpus 0,1 --procs-per-gpu 4
 
 What this does:
