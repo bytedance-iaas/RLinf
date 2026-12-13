@@ -242,6 +242,9 @@ COPY --chmod=755 ./docker/dedup_venvs.py /usr/local/bin/dedup_venvs
 ##################################################################################################
 COPY ./pyproject.toml $UV_PATH/pyproject.toml
 COPY ./requirements $UV_PATH/requirements
+# Vendored third-party source that install.sh installs from, in place of cloning
+# a second repository during the build. See third_party/README.md.
+COPY ./third_party $UV_PATH/third_party
 
 
 ##################################################################################################

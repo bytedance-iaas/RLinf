@@ -8,17 +8,13 @@
 启动渲染服务
 ------------
 
-远程渲染通过 HeteroPulse 实现，这是 RLinf 做远程仿真用的一个独立包。训练机器上把它装进 RLinf 的环境：
+远程渲染通过 HeteroPulse 实现，这是 RLinf 做远程仿真用的一个独立包。它的代码在 ``third_party/heteropulse``，``requirements/install.sh`` 会把它装进 embodied 环境，所以训练机器不用单独做什么。
+
+渲染服务是 GPU 机器上的一个独立进程。它不需要安装 RLinf，只要装上 HeteroPulse、和训练机器相同版本的 MuJoCo，以及带 EGL 的 NVIDIA 驱动；LIBERO 资产、robosuite 场景文件这类仿真器相关的内容都不需要放到这台机器上。在这台机器上的 RLinf 代码目录里装它就行 —— 要的只是这个目录，RLinf 本身不用装：
 
 .. code-block:: bash
 
-   pip install heteropulse
-
-渲染服务是 GPU 机器上的一个独立进程。它不需要安装 RLinf，只要装上 HeteroPulse、和训练机器相同版本的 MuJoCo，以及带 EGL 的 NVIDIA 驱动；LIBERO 资产、robosuite 场景文件这类仿真器相关的内容都不需要放到这台机器上。
-
-.. code-block:: bash
-
-   pip install "heteropulse[render]" mujoco==3.3.7   # 与训练机器的版本一致
+   pip install "./third_party/heteropulse[render]" mujoco==3.3.7   # 与训练机器的版本一致
    heteropulse-render --port 18990 --gpus 0,1 --procs-per-gpu 4
 
 这条命令会：
