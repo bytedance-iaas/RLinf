@@ -2661,14 +2661,16 @@ install_common_embodied_deps() {
         uv pip install -r $SCRIPT_DIR/embodied/envs/common.txt
     fi
     # Heterogeneous simulation (remote render and remote env server) client and
-    # server. --full-clone: the pinned commit below may not be a branch tip,
-    # which a shallow clone would not contain.
-    local heteropulse_dir
-    heteropulse_dir=$(clone_or_reuse_repo HETEROPULSE_PATH "$VENV_DIR/HeteroPulse" https://github.com/bytedance-iaas/HeteroPulse.git --full-clone)
-    if [ -z "${HETEROPULSE_PATH:-}" ]; then
-        git -C "$heteropulse_dir" checkout a8419da3285ac99ac84f001f380c01c0af81c4ea >&2
+    # server. Its wheel travels with the repository, so an install clones no
+    # second repository; requirements/wheels/README.md says where it comes from
+    # and how to move to a later one. HETEROPULSE_PATH installs your own checkout
+    # instead; the glob is unquoted on purpose, so the version can change here
+    # without this line changing with it.
+    if [ -n "${HETEROPULSE_PATH:-}" ]; then
+        uv pip install "$HETEROPULSE_PATH"
+    else
+        uv pip install "$SCRIPT_DIR"/wheels/heteropulse-*.whl
     fi
-    uv pip install "$heteropulse_dir"
     if [ "$NO_ROOT" -eq 0 ]; then
         bash $SCRIPT_DIR/sys_deps.sh "$PLATFORM"
     fi

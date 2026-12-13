@@ -27,8 +27,8 @@ Start an Env Server
 
 The env server is a standalone process on the GPU machine. It does not join the
 Ray cluster and needs no training accelerator. It needs the same RLinf code as the training
-machines, HeteroPulse on both ends (``pip install heteropulse``), which carries
-the sessions, and the simulator installed with its assets, the way a local run would:
+machines, HeteroPulse on both ends, which carries the sessions and whose wheel comes
+with that code (``requirements/wheels/heteropulse-0.2.0-py3-none-any.whl``, installed by ``requirements/install.sh``), and the simulator installed with its assets, the way a local run would:
 ManiSkill with SAPIEN and ``MS_ASSET_DIR``, or LIBERO with its scene files. Its
 NVIDIA driver must also run the CUDA version PyTorch was built for on that
 machine. If you set the machine up without ``requirements/install.sh``, add the

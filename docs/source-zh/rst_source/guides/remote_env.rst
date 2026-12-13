@@ -10,7 +10,7 @@ LIBERO 还有一个更轻的选择。它的物理在 CPU 上很便宜，需要 G
 启动 env 服务
 -------------
 
-env 服务是 GPU 机器上的一个独立进程。它不加入 Ray 集群，也不需要训练加速卡。它需要和训练机器相同的 RLinf 代码，两端都要装上承载会话的 HeteroPulse（``pip install heteropulse``），并且像本地运行时一样装好仿真器和它的资产：ManiSkill 需要 SAPIEN 和 ``MS_ASSET_DIR``，LIBERO 需要它的场景文件。这台机器的 NVIDIA 驱动还要能运行这台机器上 PyTorch 编译时所用的 CUDA 版本。如果这台机器不是用 ``requirements/install.sh`` 装的，还要补上它会装的系统包。NVIDIA 上跑 ManiSkill 尤其需要 ``libvulkan1`` 和 ``libegl1``：NVIDIA 的 Vulkan 驱动启动时会加载 ``libEGL.so.1``，缺了它 SAPIEN 建不起 Vulkan 实例。
+env 服务是 GPU 机器上的一个独立进程。它不加入 Ray 集群，也不需要训练加速卡。它需要和训练机器相同的 RLinf 代码，两端都要装上承载会话的 HeteroPulse（wheel 在 ``requirements/wheels/heteropulse-0.2.0-py3-none-any.whl``，``requirements/install.sh`` 会装），并且像本地运行时一样装好仿真器和它的资产：ManiSkill 需要 SAPIEN 和 ``MS_ASSET_DIR``，LIBERO 需要它的场景文件。这台机器的 NVIDIA 驱动还要能运行这台机器上 PyTorch 编译时所用的 CUDA 版本。如果这台机器不是用 ``requirements/install.sh`` 装的，还要补上它会装的系统包。NVIDIA 上跑 ManiSkill 尤其需要 ``libvulkan1`` 和 ``libegl1``：NVIDIA 的 Vulkan 驱动启动时会加载 ``libEGL.so.1``，缺了它 SAPIEN 建不起 Vulkan 实例。
 
 .. code-block:: bash
 
