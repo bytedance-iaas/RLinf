@@ -23,7 +23,7 @@ Pi0.5 与 GR00T N1.7 可以在昇腾 950PR 上完成强化学习训练：同步 
 - **GR00T N1.7**：时间在环境。关闭双边 offload、FSDP 改用 `shard_grad_op`、`skip_reset_renders` 少渲染，4 卡端到端 **1.542 倍**（59.47 ± 3.59 → 38.58 ± 0.43 秒/迭代，68.9 → 106.2 环境 step/s）。该模型尚未接入昇腾融合算子。
 - **ManiSkill**：950PR 没有 GPU 物理，退回 CPU 物理加软件光栅化，一个进程一个 env、每卡开多个进程：1 卡可开 40 个 env（6.40 样本/s），整机 16 卡受 CPU 核数限制、每卡约 12 个（3.65 样本/s/卡）。
 
-推荐配置随仓库提供：`tests/e2e_tests/embodied/libero_spatial_ppo_openpi_pi05_ascend.yaml`、`libero_spatial_ppo_gr00t_n1d7_ascend.yaml` 与 `maniskill_ppo_openpi_pi05_ascend.yaml`。逐项消融、算子级与阶段级数据见 [950PR 性能报告](docs/performance/pi05_gr00t_ascend950pr.md)。
+推荐配置随仓库提供：`tests/e2e_tests/embodied/libero_spatial_ppo_openpi_pi05_ascend.yaml`、`libero_spatial_ppo_gr00t_n1d7_ascend.yaml` 与 `maniskill_ppo_openpi_pi05_ascend.yaml`。性能结论见 [950PR 分析报告](docs/performance/ascend950pr.md)。
 
 ### 异构远程仿真（HeteroPulse 0.2.0）
 
@@ -34,7 +34,7 @@ Pi0.5 与 GR00T N1.7 可以在昇腾 950PR 上完成强化学习训练：同步 
 
 两端握手时比对 env 代码哈希，服务端会话由客户端 RNG 播种，`runner.deterministic` 同步生效；远程耗时按步记录在 `time/env/env/remote_*` 与 `remote_render_*` 指标下。HeteroPulse 0.2.0 已预装进本版本镜像的各具身 venv。完整用法见仓库文档的 remote_render 与 remote_env 两篇指南。
 
-950PR 配 NVIDIA 仿真卡的实测（16 卡整机，详见 [远程仿真报告](docs/performance/remote_sim_ascend950pr.md)）：
+950PR 配 NVIDIA 仿真卡的实测（16 卡整机，详见 [950PR 分析报告](docs/performance/ascend950pr.md)）：
 
 | 场景 | 切法 | 配比 | 结果 |
 |---|---|---|---|
@@ -178,4 +178,4 @@ colocated 两个场景中 split 领先 fused 的幅度与 run 间方差相当，
 
 - 上述性能数字来自特定 workload 的稳态测试，环境数量、任务长度、placement 与卡数都会影响实际收益，建议在目标 workload 上复测后再决定是否启用。
 - 部署、训练、面板与各场景的完整步骤见仓库根目录的 [快速上手文档](QUICKSTART.md)。
-- H20 的测试方法与逐项数据见 [π₀.₅ 强化学习性能报告](docs/performance/pi05_rl_performance.md)；950PR 的同构优化见 [950PR 性能报告](docs/performance/pi05_gr00t_ascend950pr.md)；异构远程仿真的测量与配比见 [远程仿真报告](docs/performance/remote_sim_ascend950pr.md)。
+- H20 的测试方法与逐项数据见 [π₀.₅ 强化学习性能报告](docs/performance/pi05_rl_performance.md)；950PR 的同构、异构性能与选型结论见 [950PR 分析报告](docs/performance/ascend950pr.md)。

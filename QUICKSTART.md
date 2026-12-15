@@ -1110,7 +1110,7 @@ ManiSkill 整 env 远程还要把 env worker 放到不占卡的节点组上：
 
 ## 3. 950PR 配 NVIDIA 仿真卡
 
-950PR 做训练、NVIDIA 卡做仿真的组合与上面相同：仿真服务跑在 GPU 机器上（裸机或容器均可），950PR 容器内的训练命令追加同样的 `remote_render.address` 或 `remote.address` 覆盖。LIBERO 选渲染远程（一张 L20 或 4090 可以带满 16 张 950PR），ManiSkill 选整 env 远程（开 MPS 后两张 950PR 共用一张仿真卡）。配比与实测数据见 [远程仿真报告](docs/performance/remote_sim_ascend950pr.md)。
+950PR 做训练、NVIDIA 卡做仿真的组合与上面相同：仿真服务跑在 GPU 机器上（裸机或容器均可），950PR 容器内的训练命令追加同样的 `remote_render.address` 或 `remote.address` 覆盖。LIBERO 选渲染远程（一张 L20 或 4090 可以带满 16 张 950PR），ManiSkill 选整 env 远程（开 MPS 后两张 950PR 共用一张仿真卡）。配比与选型结论见 [950PR 分析报告](docs/performance/ascend950pr.md)。
 
 > 本轮发布在 K8s 集群内验证了两种切法的完整链路；950PR 到仿真机的组网未在本轮复测，部署步骤沿用上一轮验证过的流程。
 
