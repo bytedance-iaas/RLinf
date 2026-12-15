@@ -1,18 +1,10 @@
 apiVersion: v2
 name: rlinf
-description: RLinf training workload (StatefulSet + GPU + persistent workspace) with a Dashboard sidecar and an optional APIG HTTPS ingress
+description: RLinf brings upstream RLinf to Ascend 950PR, adding heterogeneous remote simulation, Pi0.5 speedups, a training dashboard, and one-click deployment that can run out of the box.
 type: application
 
 # Chart version. Bump on every packaging change. Independent of the RLinf release below: the
 # chart can change without the application changing, and vice versa.
-# 2.0.0 changes no template; it moves the chart out of the 0.x range to mark the chart as stable
-# for the 0.4.0-bytedance release.
-# 0.4.1 changes no template or value.
-# 0.4.0 adds apig.retainOnDelete, which keeps a provisioned gateway on uninstall.
-# 0.3.0 requires dashboard.auth.existingSecret and dropped the inline
-# dashboard.auth.username / password values; the chart no longer creates a Secret.
-# 0.2.0 removed the Ray dashboard Service port and its Ingress, along with the rayDashboardPort,
-# apig.rayHost and apig.rayIngressName values — upgrading deletes that route.
 version: 2.0.0
 
 # RLinf release this chart targets. Not the image tag — the chart pins no image (image.tag is
@@ -26,6 +18,6 @@ keywords:
   - kubernetes
   - helm
 
-home: https://rlinf.readthedocs.io/en/latest/
+home: https://github.com/bytedance-iaas/RLinf
 sources:
-  - https://github.com/RLinf/RLinf
+  - https://github.com/bytedance-iaas/RLinf

@@ -1,6 +1,8 @@
-# Defaults are installable-anywhere, not tuned for any one cluster: no node pin, no image tag and
-# APIG off. The pod runs two containers — `rlinf`, the training shell you exec into, and
-# `dashboard`, a sidecar serving the web UI off the shared workspace.
+# Defaults install as they are on a Volcengine cluster, where the storage class below exists. On
+# any other cluster, set persistence.storageClass to a class that cluster has. The rest is
+# cluster-neutral: no node pin, APIG off, and image.tag the one value with no default at all.
+# The pod runs two containers — `rlinf`, the training shell you exec into, and `dashboard`, a
+# sidecar serving the web UI off the shared workspace.
 
 # Resource names come from the RELEASE name. ⚠️ The name also determines the PVC
 # (workspace-<name>-0) and the per-pod DNS (<name>-0.<name>.<ns>.svc) that Ray uses for node
@@ -41,8 +43,10 @@ resources:
   limits:   { cpu: "60", memory: 512Gi, nvidia.com/gpu: "4" }
 
 persistence:
-  # A block storage class from your cluster. Must support ReadWriteOnce.
-  storageClass: ""
+  # A block storage class that supports ReadWriteOnce. The default is Volcengine's; anywhere else,
+  # override it with a class the cluster actually has (kubectl get storageclass), or the claim
+  # never binds and the pod sits in Pending.
+  storageClass: "ebs-ssd"
   # Mounted at /workspace: code, checkpoints and logs. Read-write for the training container,
   # read-only for the dashboard sidecar.
   # The claim is a StatefulSet volumeClaimTemplate, which binds if-exists: the PVC name is derived
